@@ -1264,6 +1264,7 @@
               "path": "/api/whoami"
             }
           ],
+          "proves_game_owner": false,
           "ai_key": true
         },
         {
@@ -1309,6 +1310,7 @@
               "path": "/api/history"
             }
           ],
+          "proves_game_owner": false,
           "ai_key": true
         },
         {
@@ -1354,6 +1356,7 @@
               "path": "/api/org/team"
             }
           ],
+          "proves_game_owner": false,
           "ai_key": true
         },
         {
@@ -1401,6 +1404,7 @@
               "path": "/api/z/schedule"
             }
           ],
+          "proves_game_owner": false,
           "ai_key": true
         },
         {
@@ -1585,6 +1589,7 @@
               "path": "/api/z/{game_id}/summary"
             }
           ],
+          "proves_game_owner": true,
           "ai_key": true
         },
         {
@@ -1712,6 +1717,7 @@
               "path": "/api/z/{game_id}/life"
             }
           ],
+          "proves_game_owner": true,
           "ai_key": true
         },
         {
@@ -1968,6 +1974,7 @@
               "path": "/api/z/{game_id}/summary"
             }
           ],
+          "proves_game_owner": true,
           "ai_key": true
         },
         {
@@ -2129,6 +2136,7 @@
               "path": "/api/z/{game_id}/summary"
             }
           ],
+          "proves_game_owner": true,
           "ai_key": true
         },
         {
@@ -2189,6 +2197,7 @@
               "path": "/api/z/{game_id}/paylink"
             }
           ],
+          "proves_game_owner": true,
           "ai_key": false
         },
         {
@@ -2240,6 +2249,7 @@
               "path": "/api/z/{game_id}/summary"
             }
           ],
+          "proves_game_owner": true,
           "ai_key": false,
           "ai_key_note": "the game would allow it, the gateway never offers it to an AI key"
         },
@@ -2302,6 +2312,7 @@
               "path": "/api/paylink/{token}"
             }
           ],
+          "proves_game_owner": true,
           "ai_key": true
         },
         {
@@ -2351,6 +2362,7 @@
               "path": "/api/z/{game_id}/cancel-preview"
             }
           ],
+          "proves_game_owner": true,
           "ai_key": false
         },
         {
@@ -2414,6 +2426,7 @@
               "path": "/api/z/{game_id}/cancel"
             }
           ],
+          "proves_game_owner": true,
           "ai_key": false
         },
         {
@@ -2478,6 +2491,7 @@
               "path": "/api/z/{game_id}/participants"
             }
           ],
+          "proves_game_owner": true,
           "ai_key": true
         },
         {
@@ -2529,6 +2543,7 @@
               "path": "/api/z/{game_id}/results"
             }
           ],
+          "proves_game_owner": false,
           "ai_key": true
         },
         {
@@ -2584,6 +2599,7 @@
               "path": "/api/z/{game_id}/prizes"
             }
           ],
+          "proves_game_owner": true,
           "ai_key": true
         },
         {
@@ -2682,6 +2698,7 @@
               "path": "/api/z/{game_id}/prizegiven"
             }
           ],
+          "proves_game_owner": true,
           "ai_key": true
         },
         {
@@ -2741,6 +2758,7 @@
               "path": "/api/z/{game_id}/announce"
             }
           ],
+          "proves_game_owner": true,
           "ai_key": true
         },
         {
@@ -2806,6 +2824,7 @@
               "path": "/api/z/{game_id}/summary"
             }
           ],
+          "proves_game_owner": true,
           "ai_key": true
         },
         {
@@ -2855,6 +2874,7 @@
               "path": "/api/z/{game_id}/control/request"
             }
           ],
+          "proves_game_owner": true,
           "ai_key": true
         },
         {
@@ -2904,6 +2924,7 @@
               "path": "/api/z/{game_id}/life"
             }
           ],
+          "proves_game_owner": true,
           "ai_key": true
         },
         {
@@ -2948,6 +2969,7 @@
               "path": "/api/z/{game_id}/reportlink"
             }
           ],
+          "proves_game_owner": true,
           "ai_key": true
         },
         {
@@ -3008,6 +3030,7 @@
               "path": "/api/z/{game_id}/erase"
             }
           ],
+          "proves_game_owner": true,
           "ai_key": false
         },
         {
@@ -3154,6 +3177,7 @@
               "path": "/api/z/{game_id}/clone"
             }
           ],
+          "proves_game_owner": true,
           "ai_key": false
         },
         {
@@ -3202,6 +3226,7 @@
               "path": "/api/org/team/retire"
             }
           ],
+          "proves_game_owner": true,
           "ai_key": false
         },
         {
@@ -3524,6 +3549,7 @@
               "path": "/api/z/{game_id}/summary"
             }
           ],
+          "proves_game_owner": true,
           "ai_key": true
         },
         {
@@ -3674,6 +3700,7 @@
               "path": "/api/z/{game_id}/reopen"
             }
           ],
+          "proves_game_owner": true,
           "ai_key": false
         },
         {
@@ -3737,6 +3764,7 @@
               "path": "/api/z/{game_id}/summary"
             }
           ],
+          "proves_game_owner": true,
           "ai_key": true
         },
         {
@@ -3779,6 +3807,7 @@
               "path": "/api/org/keys"
             }
           ],
+          "proves_game_owner": false,
           "ai_key": false
         },
         {
@@ -3821,6 +3850,7 @@
               "path": "/api/org/ai/fresh"
             }
           ],
+          "proves_game_owner": false,
           "ai_key": false
         }
       ],
@@ -3910,7 +3940,7 @@
         {
           "common": "end_game",
           "support": "handover",
-          "note": "The AI never presses stop, pause or resume. It calls live_handover, gives the organizer the console page and says what to press; only the organizer presses it. Before the start, cancel_game ends it.",
+          "note": "The AI never presses stop, pause or resume. It calls live_handover, gives the person the page and says what to press; only a person presses it: the organizer in their console, or a Host on their own Host page. Before the start, cancel_game ends it.",
           "actions": []
         },
         {
@@ -4904,7 +4934,7 @@
               "ask": [
                 "Which live step is it: start, pause, resume, stop, next number, draw now or a claim?"
               ],
-              "say": "The AI never presses pause, resume or stop and files nothing. Give the person the page address and say what to press: the organizer presses it in their own console.",
+              "say": "The AI never presses pause, resume or stop and files nothing. Give the person the page address and say what to press: a person presses it in their own browser: the organizer in the console, or a Host on their own Host page.",
               "expect": "result.handover_url and result.press (or clock_run = true and result.watch_url).",
               "on_error": []
             },
@@ -5399,10 +5429,10 @@
               "n": 19,
               "stage": "live",
               "by": "human",
-              "title": "The organizer presses it in their own console",
+              "title": "A person presses it in their own browser",
               "action": null,
               "ask": [],
-              "say": "Tell the organizer: open the page and press the button yourself. Only your browser can sign it.",
+              "say": "Tell the person: open the page and press the button yourself. Only a browser that holds the game's signing key can do it: the organizer's console, or a Host's own Host page.",
               "expect": "Nothing to call.",
               "on_error": [],
               "do_not": [],
@@ -5934,10 +5964,10 @@
               "n": 10,
               "stage": "run",
               "by": "human",
-              "title": "The organizer presses it in their own console",
+              "title": "A person presses it in their own browser",
               "action": null,
               "ask": [],
-              "say": "Only the organizer's browser can sign it.",
+              "say": "Only a browser that holds the game's signing key can do it: the organizer's console, or a Host's own Host page.",
               "expect": "Nothing to call.",
               "on_error": [],
               "do_not": [],
@@ -6073,7 +6103,7 @@
         },
         {
           "q": "Who does what: the system, the organizer, the host, the guests?",
-          "a": "The system only provide the online software. The organizer runs the game and gives the prizes. Guests pay nothing. The organizer builds the game, chooses the prizes, shares the payment link and the guest link. A host (up to 5 per organizer) helps while the game runs: messages and prize hand-over; pause and stop are pressed by the organizer. Guests play on their own phones. The software calls the numbers and decides the winners.",
+          "a": "The system only provide the online software. The organizer runs the game and gives the prizes. Guests pay nothing. The organizer builds the game, chooses the prizes, shares the payment link and the guest link. A host (up to 5 per organizer) helps while the game runs: messages and prize hand-over; pause and stop are pressed by the organizer or a Host in their own browser. Guests play on their own phones. The software calls the numbers and decides the winners.",
           "from": "game facts + registry"
         },
         {
@@ -6163,7 +6193,7 @@
         },
         {
           "q": "How do I start the game, and how do I end it?",
-          "a": "A paid game starts by itself at its start time. There is no start button: the AI starts nothing and gives the person the live game page to watch (live_handover). The AI never presses stop, pause or resume. It calls live_handover, gives the organizer the console page and says what to press; only the organizer presses it. Before the start, cancel_game ends it.",
+          "a": "A paid game starts by itself at its start time. There is no start button: the AI starts nothing and gives the person the live game page to watch (live_handover). The AI never presses stop, pause or resume. It calls live_handover, gives the person the page and says what to press; only a person presses it: the organizer in their console, or a Host on their own Host page. Before the start, cancel_game ends it.",
           "from": "registry"
         },
         {
@@ -6609,7 +6639,7 @@
               {
                 "to": "ended",
                 "by": "human",
-                "via": "human: the organizer presses stop in their own console",
+                "via": "human: the organizer in their console, or a Host on their Host page, presses stop",
                 "note": "Stopping cannot be undone."
               },
               {
@@ -7142,9 +7172,9 @@
             "roles": [
               "human"
             ],
-            "step": "Press pause, resume or stop in the organizer's own console",
+            "step": "Press pause, resume or stop in a signed browser (the organizer's console or a Host's own Host page)",
             "status": "HUMAN",
-            "why": "A live action: only a person presses it. Only the organizer's browser can sign it.",
+            "why": "A live action: only a person presses it, in a browser that holds the game's signing key.",
             "decision": "D4",
             "routes": []
           },
@@ -8788,7 +8818,7 @@
             "stage": "run",
             "role": "host",
             "q": "Can I pause or stop the game?",
-            "a": "Not through the AI: these are live actions. The AI calls live_handover and gives the organizer the console page; the organizer presses it in their own console."
+            "a": "Not through the AI: these are live actions. The AI calls live_handover and gives you the page to press it yourself: your own Host page, or the organizer's console."
           },
           {
             "lifecycle": "host",

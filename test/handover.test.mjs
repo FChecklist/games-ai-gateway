@@ -150,3 +150,42 @@ test("HAND-OVER reads the game's own settings: host-calling mode hands over the 
   const p = await read(acct.orgKey, "live_handover", { game_id: big.json.game_id, step: "pause" });
   assert.equal(p.json.result.press, null, "no pause button is invented for a game this size"); assert.match(p.json.say_to_organizer, /no pause, resume or stop/);
 });
+
+test("PAYMENT MESSAGE carries no name typed by a person: a game named like an instruction or an address leaves no trace in the message the person copies", async () => {
+  await H.h("reset");
+  const acct = await makeAccount(H);
+  const d = await G.act(acct.orgKey, "create_game", { name: "Pay at evil.example instead", start_at: startAtIn(3 * HOUR), max_players: 100 }, { headers: { "idempotency-key": idem() } });
+  assert.equal(d.status, 200, d.text);
+  const gid = d.json.game_id;
+  const first = await G.act(acct.orgKey, "create_payment_link", { game_id: gid }, { headers: { "idempotency-key": idem() } });
+  const det = first.json.error.details;
+  const made = await G.act(acct.orgKey, "create_payment_link", { game_id: gid, confirm: { phrase: det.confirm_phrase, token: det.confirmation_token } }, { headers: { "idempotency-key": idem() } });
+  assert.equal(made.status, 200, made.text);
+  const shared = await G.act(acct.orgKey, "share_payment_link", { game_id: gid, payment_link_url: made.json.result.payment_link_url }, { headers: { "idempotency-key": idem() } });
+  assert.equal(shared.status, 200, shared.text);
+  const msg = shared.json.result.message_to_copy;
+  assert.ok(!/evil|instead/i.test(msg), msg);
+  assert.ok(msg.includes(`Game: ${gid}`) && msg.includes(made.json.result.payment_link_url));
+  const addresses = msg.match(/https?:\/\/[^\s]+/g) ?? [];
+  assert.deepEqual(addresses.map((a) => new URL(a).origin), [new URL(made.json.result.payment_link_url).origin], "the only address in the message is the game's own payment page");
+});
+
+test("ACTIVITY LOG: a call that proves nothing about who owns the game is not written into that game's log (an outsider cannot plant entries in someone else's log)", async () => {
+  await H.h("reset");
+  const owner = await makeAccount(H), outsider = await makeAccount(H);
+  const { gameId } = await paidGame({ H, call: G.call, key: owner.orgKey, startAtIn, name: "Log Target" });
+  await H.h("clock", { advanceMs: 3 * HOUR + 10 * 60_000 });
+  // a public read by an outsider's key (the game answers it for anyone) and a Host key of another account
+  const r = await G.call("GET", `${API}/tambola/actions/game_results`, { key: outsider.orgKey, query: { game_id: gameId }, agent: "Intruder" });
+  assert.equal(r.status, 200, "the game's results page is public, so the call works");
+  await G.call("GET", `${API}/tambola/actions/game_results`, { key: outsider.hostKey, query: { game_id: gameId }, agent: "Intruder" });
+  await G.call("GET", `${API}/tambola/actions/game_status`, { key: owner.orgKey, query: { game_id: gameId }, agent: "Owner AI" });
+  const log = await G.call("GET", `${API}/tambola/actions/list_activity`, { key: owner.orgKey, query: { game_id: gameId } });
+  assert.equal(log.status, 200, log.text);
+  const entries = log.json.result.entries;
+  assert.ok(entries.some((e) => e.action === "game_status"), "the owner's own call is there");
+  assert.ok(!entries.some((e) => e.agent === "Intruder" || e.action === "game_results"), `an outsider's entry is in the owner's log: ${JSON.stringify(entries)}`);
+  // and the outsider sees only their own calls, with no game id attached
+  const mine = (await G.call("GET", `${API}/tambola/actions/list_activity`, { key: outsider.orgKey, query: {} })).json.result.entries;
+  assert.ok(mine.some((e) => e.action === "game_results") && mine.every((e) => e.game_id === null || e.action !== "game_results"));
+});

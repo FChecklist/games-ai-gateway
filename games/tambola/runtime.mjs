@@ -2,7 +2,6 @@
 // It may only use the game calls the action declares in adapter.mjs (`calls`); the engine refuses any other call.
 // No Node-only APIs: this file also runs inside a Cloudflare Worker.
 import adapter from "./adapter.mjs";
-import { cleanUntrusted } from "../../src/security.mjs";
 
 const STATUS_MAP = adapter.statusMap;
 
@@ -93,9 +92,9 @@ export const runners = {
     const price = s.priceInr != null ? `Rs ${Number(s.priceInr).toLocaleString("en-IN")}` : "the price shown on the payment page";
     const lines = [
       "Corporate Tambola: payment request",
-      `Game: ${cleanUntrusted(s.name || s.id, 80)}${s.startsAtIST ? ` (starts ${s.startsAtIST})` : ""}`,
+      `Game: ${s.id}${s.startsAtIST ? ` (starts ${s.startsAtIST})` : ""}`,
       `Amount: ${price}${s.pack ? ` for up to ${s.pack} people` : ""}`,
-      `Pay here: ${input.payment_link_url}`,
+      `Pay here: ${given.href}`,
       "The link opens a payment page. The payment is made there by a person; the system and the AI assistant never pay. A newer link replaces this one.",
     ];
     return { game_id: input.game_id, result: { message_to_copy: lines.join("\n"), delivery: "Copy this message and send it yourself (e-mail, chat or WhatsApp). The system and the AI assistant send nothing." }, say_key: "share" };
@@ -246,8 +245,8 @@ export function handOver(step, { role = "organizer", consoleUrl = null, watchUrl
   const page = consoleUrl ? `the organizer's own console page: ${consoleUrl}` : "the organizer's own console (the game gave no page address, so ask the organizer to open their console)";
   const base = (over) => ({ step, ai_presses: false, clock_run: false, who_presses: "nobody", press: null, handover_url: null, watch_url: watchUrl, ...over });
   if (step === "next_number" && hostCalling) {
-    const who = role === "host" ? "Tell the Host: this game is in host-calling mode, so you press Next number yourself for every number, on your own Host page (the link the system sent you)." : "Tell the organizer: this game is in host-calling mode, so a Host presses Next number for every number on their own Host page (the link the system sent them). Your console is " + page.replace("the organizer's own console page: ", "") + ".";
-    return { result: base({ who_presses: "the Host, in their own browser", press: "next number", handover_url: consoleUrl }), say: `${who} The AI cannot and does not press it, and files nothing in the game. The software still decides which number comes. If nobody presses, the game waits. ${watchUrl ? `To watch: ${watchUrl}` : ""}`.trim() };
+    const who = role === "host" ? "Tell the Host: this game is in host-calling mode, so you press Next number yourself for every number, on your own Host page (the link the system sent you). The organizer can also press it in their console." : `Tell the organizer: this game is in host-calling mode, so you or a Host press Next number for every number. You press it in ${page}; a Host presses it on their own Host page (the link the system sent them).`;
+    return { result: base({ who_presses: "the organizer in their console, or a Host on their own Host page", press: "next number", handover_url: consoleUrl }), say: `${who} The AI cannot and does not press it, and files nothing in the game. The software still decides which number comes. If nobody presses, the game waits. ${watchUrl ? `To watch: ${watchUrl}` : ""}`.trim() };
   }
   if (["start", "next_number", "draw_now", "decide_claim"].includes(step)) {
     const what = { start: "There is no start button: a paid game starts by itself at its start time.", next_number: "There is no next-number button in this game: the software calls every number from a public random source.", draw_now: "There is no draw-now button in Corporate Tambola: the software calls the numbers by the clock.", decide_claim: "There is no claim to approve or decide: the guests' phones agree on a winner and the software records it." }[step];

@@ -426,7 +426,7 @@ export default {
   // The common (cross-game) action list and where Corporate Tambola cannot do it:
   commonNotes: {
     start_game: { support: "automatic", note: "A paid game starts by itself at its start time. There is no start button: the AI starts nothing and gives the person the live game page to watch (live_handover)." },
-    end_game: { support: "handover", note: "The AI never presses stop, pause or resume. It calls live_handover, gives the organizer the console page and says what to press; only the organizer presses it. Before the start, cancel_game ends it." },
+    end_game: { support: "handover", note: "The AI never presses stop, pause or resume. It calls live_handover, gives the person the page and says what to press; only a person presses it: the organizer in their console, or a Host on their own Host page. Before the start, cancel_game ends it." },
     run_calls_and_claims: { support: "not_applicable", note: "Numbers are drawn by the software from a public random source and winners are decided by the guests' phones. In the normal mode no person, host or AI calls numbers or claims for anyone, so there is no next-number or claim button to hand over. In host-calling mode a Host presses Next number for each number; the AI never does." },
     create_invites: { support: "partial", note: "set_guest_invites switches guest invitations on. Personal invite lists (names and numbers) are loaded by the organizer in the console; the gateway never handles personal data." },
     publish: { support: "human_only", note: "Publishing needs the organizer's own e-mail, mobile number and tick-boxes. The payment link publishes and starts the paid game, so the AI does not need to publish." },

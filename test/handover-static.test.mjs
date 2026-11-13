@@ -103,6 +103,7 @@ test("handOver (pure): it never invents a button and never denies one: host-call
   const urls = { consoleUrl: "https://game.example/zc.html?e=ABC", watchUrl: "https://game.example/big.html?e=ABC" };
   const host = handOver("next_number", { role: "organizer", ...urls, callMode: "host" });
   assert.equal(host.result.ai_presses, false); assert.equal(host.result.clock_run, false); assert.equal(host.result.press, "next number"); assert.match(host.say, /host-calling mode/); assert.ok(!/There is no next-number button/.test(host.say), host.say);
+  assert.match(host.say, /^Tell the organizer: this game is in host-calling mode, so you or a Host press Next number/, "the organizer can press it too: the game's own console says so"); assert.ok(host.say.includes(urls.consoleUrl));
   assert.match(handOver("next_number", { role: "host", ...urls, callMode: "host" }).say, /^Tell the Host: this game is in host-calling mode, so you press Next number yourself/);
   assert.match(handOver("start", { ...urls, callMode: "host" }).say, /Host presses Next number for every number/, "start is still by the clock, but the text does not hide the Host's button");
   for (const step of ["pause", "resume", "stop"]) {

@@ -304,7 +304,7 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
       }
       else { res = await fail(ctx, new Refusal("internal_error", "The gateway had a problem. Nothing was changed by this call unless the answer says so. Try again; if it repeats, tell the organizer.", { status: 500, retryable: true })); audit({ t: t0, request_id: ctx.requestId, internal_error: String(e?.message ?? e).slice(0, 200) }); }
     }
-    if (ctx.actionId && ctx.role && ctx.keyId) activity.add({ keyId: ctx.keyId, action: ctx.actionId, game_id: res.status < 400 ? ctx.game_id : null, role: ctx.role, key_kind: ctx.keyKind, status: res.status, error_code: ctx.errorCode, agent: ctx.agent, replay: res.headers.get("idempotent-replay") === "true" }); // only calls of keys the game accepted: unknown keys cannot fill the log
+    if (ctx.actionId && ctx.role && ctx.keyId) activity.add({ keyId: ctx.keyId, action: ctx.actionId, game_id: res.status < 400 && ctx.action?.proves_game_owner ? ctx.game_id : null, role: ctx.role, key_kind: ctx.keyKind, status: res.status, error_code: ctx.errorCode, agent: ctx.agent, replay: res.headers.get("idempotent-replay") === "true" }); // only calls of keys the game accepted: unknown keys cannot fill the log
     audit({ t: t0, ms: clock() - t0, request_id: ctx.requestId, game: ctx.game, action: ctx.actionId ?? null, role: ctx.role ?? null, game_id: ctx.game_id ?? null, key_id: ctx.keyId ?? null, agent: ctx.agent, status: res.status });
     return res;
   }

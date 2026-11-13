@@ -275,7 +275,7 @@ Answer:
     "Never do a step that cannot be undone (payment link, cancel, erase) until the organizer has clearly agreed
 ```
 
-### 6. organizer: `GET /api/ai/v1/tambola/actions/plan_start_time?start_at=2026-11-13T19%3A30%3A16.829%2B00%3A00` -> 200
+### 6. organizer: `GET /api/ai/v1/tambola/actions/plan_start_time?start_at=2026-11-13T19%3A48%3A18.199%2B00%3A00` -> 200
 
 Answer:
 ```json
@@ -289,10 +289,10 @@ Answer:
   "state_meaning": "No game chosen yet.",
   "result": {
     "ok": true,
-    "startRound": 33931617,
-    "startMs": 1794598215000,
+    "startRound": 33931978,
+    "startMs": 1794599298000,
     "startsInMinutes": 180,
-    "startsAtIST": "Sat, 14 Nov, 1:00 am IST"
+    "startsAtIST": "Sat, 14 Nov, 1:18 am IST"
   },
   "say_to_organizer": "No game is chosen yet. Ask the organizer for the date, time and size of the game, or pick one of their games.",
   "allowed_next_actions": [
@@ -345,7 +345,7 @@ Body:
 ```json
 {
   "name": "Annual Day Game",
-  "start_at": "2026-11-13T19:30:16.829+00:00",
+  "start_at": "2026-11-13T19:48:18.199+00:00",
   "max_players": 100,
   "calling_speed_seconds": 9,
   "tickets": 1,
@@ -359,16 +359,16 @@ Answer:
   "ok": true,
   "action": "create_game",
   "game": "tambola",
-  "game_id": "CG-AI-983424f6",
+  "game_id": "CG-AI-4d360227",
   "role": "organizer",
   "state": "draft",
   "state_meaning": "A free draft exists. It is not visible to guests and nothing is paid.",
   "result": {
-    "id": "CG-AI-983424f6",
+    "id": "CG-AI-4d360227",
     "status": "draft",
-    "startsAtIST": "Sat, 14 Nov, 1:00 am IST",
-    "startMs": 1794598215000,
-    "startRound": 33931617,
+    "startsAtIST": "Sat, 14 Nov, 1:18 am IST",
+    "startMs": 1794599298000,
+    "startRound": 33931978,
     "callSeconds": 9,
     "limit": 100,
     "whoCanJoin": "anyone",
@@ -440,14 +440,14 @@ Answer:
     },
     "pack": 100,
     "priceInr": 2399,
-    "payUntil": "Sat, 14 Nov, 9:16 pm IST",
-    "erasureMs": 1794671196000,
+    "payUntil": "Sat, 14 Nov, 9:34 pm IST",
+    "erasureMs": 1794672279000,
     "gameMinutes": 14,
     "name": "Annual Day Game",
     "didNotStart": false,
     "waitingFor": null,
     "links": {
-      "console": "https://tambola.test/zc.html?e=CG-AI-983424f6"
+      "console": "https://tambola.test/zc.html?e=CG-AI-4d360227"
     }
   },
   "untrusted_fields": [
@@ -472,9 +472,9 @@ Answer:
 Body:
 ```json
 {
-  "game_id": "CG-AI-983424f6",
+  "game_id": "CG-AI-4d360227",
   "name": "Annual Day Game",
-  "start_at": "2026-11-13T19:30:16.829+00:00",
+  "start_at": "2026-11-13T19:48:18.199+00:00",
   "max_players": 100,
   "calling_speed_seconds": 9,
   "tickets": 1,
@@ -500,16 +500,16 @@ Answer:
   "ok": true,
   "action": "change_settings",
   "game": "tambola",
-  "game_id": "CG-AI-983424f6",
+  "game_id": "CG-AI-4d360227",
   "role": "organizer",
   "state": "draft",
   "state_meaning": "A free draft exists. It is not visible to guests and nothing is paid.",
   "result": {
-    "id": "CG-AI-983424f6",
+    "id": "CG-AI-4d360227",
     "status": "draft",
-    "startsAtIST": "Sat, 14 Nov, 1:00 am IST",
-    "startMs": 1794598215000,
-    "startRound": 33931617,
+    "startsAtIST": "Sat, 14 Nov, 1:18 am IST",
+    "startMs": 1794599298000,
+    "startRound": 33931978,
     "callSeconds": 9,
     "limit": 100,
     "whoCanJoin": "anyone",
@@ -551,14 +551,14 @@ Answer:
     },
     "pack": 100,
     "priceInr": 2399,
-    "payUntil": "Sat, 14 Nov, 9:16 pm IST",
-    "erasureMs": 1794671196000,
+    "payUntil": "Sat, 14 Nov, 9:34 pm IST",
+    "erasureMs": 1794672279000,
     "gameMinutes": 14,
     "name": "Annual Day Game",
     "didNotStart": false,
     "waitingFor": null,
     "links": {
-      "console": "https://tambola.test/zc.html?e=CG-AI-983424f6"
+      "console": "https://tambola.test/zc.html?e=CG-AI-4d360227"
     }
   },
   "untrusted_fields": [
@@ -603,7 +603,7 @@ Answer:
 Body:
 ```json
 {
-  "game_id": "CG-AI-983424f6",
+  "game_id": "CG-AI-4d360227",
   "on": true,
   "per_guest": 2,
   "categories": [
@@ -618,16 +618,16 @@ Answer:
   "ok": true,
   "action": "set_guest_invites",
   "game": "tambola",
-  "game_id": "CG-AI-983424f6",
+  "game_id": "CG-AI-4d360227",
   "role": "organizer",
   "state": "draft",
   "state_meaning": "A free draft exists. It is not visible to guests and nothing is paid.",
   "result": {
-    "id": "CG-AI-983424f6",
+    "id": "CG-AI-4d360227",
     "status": "draft",
-    "startsAtIST": "Sat, 14 Nov, 1:00 am IST",
-    "startMs": 1794598215000,
-    "startRound": 33931617,
+    "startsAtIST": "Sat, 14 Nov, 1:18 am IST",
+    "startMs": 1794599298000,
+    "startRound": 33931978,
     "callSeconds": 9,
     "limit": 100,
     "whoCanJoin": "anyone",
@@ -668,14 +668,14 @@ Answer:
     },
     "pack": 100,
     "priceInr": 2399,
-    "payUntil": "Sat, 14 Nov, 9:16 pm IST",
-    "erasureMs": 1794671196000,
+    "payUntil": "Sat, 14 Nov, 9:34 pm IST",
+    "erasureMs": 1794672279000,
     "gameMinutes": 14,
     "name": "Annual Day Game",
     "didNotStart": false,
     "waitingFor": null,
     "links": {
-      "console": "https://tambola.test/zc.html?e=CG-AI-983424f6"
+      "console": "https://tambola.test/zc.html?e=CG-AI-4d360227"
     }
   },
   "untrusted_fields": [
@@ -717,7 +717,7 @@ Answer:
 
 ```
 
-### 10. organizer: `GET /api/ai/v1/tambola/actions/game_status?game_id=CG-AI-983424f6` -> 200
+### 10. organizer: `GET /api/ai/v1/tambola/actions/game_status?game_id=CG-AI-4d360227` -> 200
 
 Answer:
 ```json
@@ -725,16 +725,16 @@ Answer:
   "ok": true,
   "action": "game_status",
   "game": "tambola",
-  "game_id": "CG-AI-983424f6",
+  "game_id": "CG-AI-4d360227",
   "role": "organizer",
   "state": "draft",
   "state_meaning": "A free draft exists. It is not visible to guests and nothing is paid.",
   "result": {
-    "id": "CG-AI-983424f6",
+    "id": "CG-AI-4d360227",
     "status": "draft",
-    "startsAtIST": "Sat, 14 Nov, 1:00 am IST",
-    "startMs": 1794598215000,
-    "startRound": 33931617,
+    "startsAtIST": "Sat, 14 Nov, 1:18 am IST",
+    "startMs": 1794599298000,
+    "startRound": 33931978,
     "callSeconds": 9,
     "limit": 100,
     "whoCanJoin": "anyone",
@@ -775,14 +775,14 @@ Answer:
     },
     "pack": 100,
     "priceInr": 2399,
-    "payUntil": "Sat, 14 Nov, 9:16 pm IST",
-    "erasureMs": 1794671196000,
+    "payUntil": "Sat, 14 Nov, 9:34 pm IST",
+    "erasureMs": 1794672279000,
     "gameMinutes": 14,
     "name": "Annual Day Game",
     "didNotStart": false,
     "waitingFor": null,
     "links": {
-      "console": "https://tambola.test/zc.html?e=CG-AI-983424f6"
+      "console": "https://tambola.test/zc.html?e=CG-AI-4d360227"
     }
   },
   "untrusted_fields": [
@@ -827,12 +827,12 @@ Answer:
 
 ### 11. organizer: `POST /api/ai/v1/tambola/actions/create_payment_link` -> 409
 
-Headers: `{"idempotency-key":"fbf0d93f-f8c9-4ecc-a538-f7c7ae13e7fa"}`
+Headers: `{"idempotency-key":"00cbefb1-9b8a-4b28-8aa7-1b4260bc4b2e"}`
 
 Body:
 ```json
 {
-  "game_id": "CG-AI-983424f6"
+  "game_id": "CG-AI-4d360227"
 }
 ```
 
@@ -842,25 +842,25 @@ Answer:
   "ok": false,
   "action": "create_payment_link",
   "game": "tambola",
-  "game_id": "CG-AI-983424f6",
+  "game_id": "CG-AI-4d360227",
   "role": "organizer",
   "state": "draft",
   "state_meaning": "A free draft exists. It is not visible to guests and nothing is paid.",
   "error": {
     "code": "confirmation_required",
-    "message": "This step cannot be undone. A new payment link cancels the earlier one. Ask the organizer to confirm. Nothing was done. Ask the organizer in plain words, and only if they agree, ask them to type this exact sentence: CREATE PAYMENT LINK CG-AI-983424f6",
+    "message": "This step cannot be undone. A new payment link cancels the earlier one. Ask the organizer to confirm. Nothing was done. Ask the organizer in plain words, and only if they agree, ask them to type this exact sentence: CREATE PAYMENT LINK CG-AI-4d360227",
     "retryable": false,
     "recovery": [
       "Ask the organizer. Do not type the sentence for them."
     ],
     "details": {
-      "confirm_phrase": "CREATE PAYMENT LINK CG-AI-983424f6",
-      "confirmation_token": "1794588017.GnUMkKz5QlQHN-Xw5_GrWdsi562eIJ591Pb-UPdBlUI",
+      "confirm_phrase": "CREATE PAYMENT LINK CG-AI-4d360227",
+      "confirmation_token": "1794589098.yv7UgzEqsPHj6iExzxV3ylEV2YhU2-htlyD3j2VzDqU",
       "token_valid_seconds": 600,
       "how_to_confirm": "Send the same request again with \"confirm\": {\"phrase\": \"<the sentence the organizer typed>\", \"token\": \"<confirmation_token>\"}"
     }
   },
-  "say_to_organizer": "This step cannot be undone. A new payment link cancels the earlier one. Ask the organizer to confirm. Nothing was done. Ask the organizer in plain words, and only if they agree, ask them to type this exact sentence: CREATE PAYMENT LINK CG-AI-983424f6",
+  "say_to_organizer": "This step cannot be undone. A new payment link cancels the earlier one. Ask the organizer to confirm. Nothing was done. Ask the organizer in plain words, and only if they agree, ask them to type this exact sentence: CREATE PAYMENT LINK CG-AI-4d360227",
   "allowed_next_actions": [
     "game_status",
     "change_settings",
@@ -917,15 +917,15 @@ Answer:
 
 ### 12. organizer: `POST /api/ai/v1/tambola/actions/create_payment_link` -> 200
 
-Headers: `{"idempotency-key":"fbf0d93f-f8c9-4ecc-a538-f7c7ae13e7fa"}`
+Headers: `{"idempotency-key":"00cbefb1-9b8a-4b28-8aa7-1b4260bc4b2e"}`
 
 Body:
 ```json
 {
-  "game_id": "CG-AI-983424f6",
+  "game_id": "CG-AI-4d360227",
   "confirm": {
-    "phrase": "CREATE PAYMENT LINK CG-AI-983424f6",
-    "token": "1794588017.GnUMkKz5QlQHN-Xw5_GrWdsi562eIJ591Pb-UPdBlUI"
+    "phrase": "CREATE PAYMENT LINK CG-AI-4d360227",
+    "token": "1794589098.yv7UgzEqsPHj6iExzxV3ylEV2YhU2-htlyD3j2VzDqU"
   }
 }
 ```
@@ -936,7 +936,7 @@ Answer:
   "ok": true,
   "action": "create_payment_link",
   "game": "tambola",
-  "game_id": "CG-AI-983424f6",
+  "game_id": "CG-AI-4d360227",
   "role": "organizer",
   "state": "draft",
   "state_meaning": "A free draft exists. It is not visible to guests and nothing is paid.",
@@ -1006,7 +1006,7 @@ Answer:
     "AI HAND-OVER RULE (fixed by the owner). Before the game starts the AI does all the work for the organizer or host, except payment: create, settings, invites, announcements, status, clone and the rest. Live steps (start the game, pause, resume, stop, next number, draw now, approving or deciding a claim) are NEVER pressed by the AI: it gives the person the game's own page address and says in one plain sentence what to press and when (call live_handover). A game run by the clock has no such button, and the AI says so honestly and gives the live game page to watch. The AI never pays: it may create and share the 
 ```
 
-### 13. organizer: `GET /api/ai/v1/tambola/actions/share_payment_link?game_id=CG-AI-983424f6&payment_link_url=https%3A%2F%2Ftambola.test%2Fpaylink.html%3Ft%3D5fa5f1fdd10d03c6818c3d8dc159ad9f46f0877a78e979e4` -> 200
+### 13. organizer: `GET /api/ai/v1/tambola/actions/share_payment_link?game_id=CG-AI-4d360227&payment_link_url=https%3A%2F%2Ftambola.test%2Fpaylink.html%3Ft%3D0a2a4736d31782b3aaaf9ad3326c79bdec9d7590234d2276` -> 200
 
 Answer:
 ```json
@@ -1014,12 +1014,12 @@ Answer:
   "ok": true,
   "action": "share_payment_link",
   "game": "tambola",
-  "game_id": "CG-AI-983424f6",
+  "game_id": "CG-AI-4d360227",
   "role": "organizer",
   "state": "draft",
   "state_meaning": "A free draft exists. It is not visible to guests and nothing is paid.",
   "result": {
-    "message_to_copy": "Corporate Tambola: payment request\nGame: Annual Day Game (starts Sat, 14 Nov, 1:00 am IST)\nAmount: Rs 2,399 for up to 100 people\nPay here: https://tambola.test/paylink.html?t=<payment link token>\nThe link opens a payment page. The payment is made there by a person; the system and the AI assistant never pay. A newer link replaces this one.",
+    "message_to_copy": "Corporate Tambola: payment request\nGame: CG-AI-4d360227 (starts Sat, 14 Nov, 1:18 am IST)\nAmount: Rs 2,399 for up to 100 people\nPay here: https://tambola.test/paylink.html?t=<payment link token>\nThe link opens a payment page. The payment is made there by a person; the system and the AI assistant never pay. A newer link replaces this one.",
     "delivery": "Copy this message and send it yourself (e-mail, chat or WhatsApp). The system and the AI assistant send nothing."
   },
   "say_to_organizer": "Here is a message the organizer can copy and send themself. The system sends nothing.",
@@ -1079,12 +1079,12 @@ Answer:
     ]
   },
   "do_not": [
-    "AI HAND-OVER RULE (fixed by the owner). Before the game starts the AI does all the work for the organizer or host, except payment: create, settings, invites, announcements, status, clone and the rest. Live steps (start the game, pause, resume, stop, next number, draw now, approving or deciding a claim) are NEVER pressed by the AI: it gives the person the game's own page
+    "AI HAND-OVER RULE (fixed by the owner). Before the game starts the AI does all the work for the organizer or host, except payment: create, settings, invites, announcements, status, clone and the rest. Live steps (start the game, pause, resume, stop, next number, draw now, approving or deciding a claim) are NEVER pressed by the AI: it gives the person the game's own page 
 ```
 
 > A PERSON (for example finance) opens the payment link and pays on the game's payment page. The AI never does this.
 
-### 14. organizer: `GET /api/ai/v1/tambola/actions/payment_status?game_id=CG-AI-983424f6&payment_link_url=https%3A%2F%2Ftambola.test%2Fpaylink.html%3Ft%3D5fa5f1fdd10d03c6818c3d8dc159ad9f46f0877a78e979e4` -> 200
+### 14. organizer: `GET /api/ai/v1/tambola/actions/payment_status?game_id=CG-AI-4d360227&payment_link_url=https%3A%2F%2Ftambola.test%2Fpaylink.html%3Ft%3D0a2a4736d31782b3aaaf9ad3326c79bdec9d7590234d2276` -> 200
 
 Answer:
 ```json
@@ -1092,7 +1092,7 @@ Answer:
   "ok": true,
   "action": "payment_status",
   "game": "tambola",
-  "game_id": "CG-AI-983424f6",
+  "game_id": "CG-AI-4d360227",
   "role": "organizer",
   "state": "scheduled",
   "state_meaning": "Paid. It will start by itself at the start time.",
@@ -1101,7 +1101,7 @@ Answer:
     "payment": {
       "status": "paid",
       "paidBy": "link",
-      "paidMs": 1794587417203
+      "paidMs": 1794588498725
     },
     "link_status": "paid",
     "price_inr": null
@@ -1162,12 +1162,12 @@ Answer:
 
 ### 15. organizer: `POST /api/ai/v1/tambola/actions/announce` -> 200
 
-Headers: `{"idempotency-key":"cf569864-dc73-4199-ad0e-4f596b4e7e07"}`
+Headers: `{"idempotency-key":"0ed73430-8596-435f-88d2-859551de1aa7"}`
 
 Body:
 ```json
 {
-  "game_id": "CG-AI-983424f6",
+  "game_id": "CG-AI-4d360227",
   "text": "Welcome everyone. The game starts soon."
 }
 ```
@@ -1178,16 +1178,16 @@ Answer:
   "ok": true,
   "action": "announce",
   "game": "tambola",
-  "game_id": "CG-AI-983424f6",
+  "game_id": "CG-AI-4d360227",
   "role": "organizer",
   "state": "scheduled",
   "state_meaning": "Paid. It will start by itself at the start time.",
   "result": {
     "ok": true,
     "sent": {
-      "id": "7b0f1da4",
+      "id": "fd6367b1",
       "text": "Welcome everyone. The game starts soon.",
-      "at": 1794587417298
+      "at": 1794588498812
     }
   },
   "untrusted_fields": [
@@ -1247,7 +1247,7 @@ Answer:
     "Never pay for anything, never try to, and never ask the organizer to give you card, bank or UPI details. Payment is a human ac
 ```
 
-### 16. organizer: `GET /api/ai/v1/tambola/actions/live_handover?game_id=CG-AI-983424f6&step=start` -> 200
+### 16. organizer: `GET /api/ai/v1/tambola/actions/live_handover?game_id=CG-AI-4d360227&step=start` -> 200
 
 Answer:
 ```json
@@ -1255,7 +1255,7 @@ Answer:
   "ok": true,
   "action": "live_handover",
   "game": "tambola",
-  "game_id": "CG-AI-983424f6",
+  "game_id": "CG-AI-4d360227",
   "role": "organizer",
   "state": "scheduled",
   "state_meaning": "Paid. It will start by itself at the start time.",
@@ -1266,9 +1266,9 @@ Answer:
     "who_presses": "nobody: the clock and the software do it",
     "press": null,
     "handover_url": null,
-    "watch_url": "https://tambola.test/big.html?e=CG-AI-983424f6"
+    "watch_url": "https://tambola.test/big.html?e=CG-AI-4d360227"
   },
-  "say_to_organizer": "There is no start button: a paid game starts by itself at its start time. The AI presses nothing and invents no button. Open the live game page to watch it: https://tambola.test/big.html?e=CG-AI-983424f6",
+  "say_to_organizer": "There is no start button: a paid game starts by itself at its start time. The AI presses nothing and invents no button. Open the live game page to watch it: https://tambola.test/big.html?e=CG-AI-4d360227",
   "allowed_next_actions": [
     "game_status",
     "payment_status",
@@ -1529,7 +1529,7 @@ Answer:
     "Never do a step that cannot be undone (payment link, cancel, erase) until the organizer has clearly agreed in their own words.
 ```
 
-### 21. host: `GET /api/ai/v1/tambola/actions/game_status?game_id=CG-AI-983424f6` -> 200
+### 21. host: `GET /api/ai/v1/tambola/actions/game_status?game_id=CG-AI-4d360227` -> 200
 
 Answer:
 ```json
@@ -1537,16 +1537,16 @@ Answer:
   "ok": true,
   "action": "game_status",
   "game": "tambola",
-  "game_id": "CG-AI-983424f6",
+  "game_id": "CG-AI-4d360227",
   "role": "host",
   "state": "running",
   "state_meaning": "The game has started and is being played.",
   "result": {
-    "id": "CG-AI-983424f6",
+    "id": "CG-AI-4d360227",
     "status": "published and paid",
-    "startsAtIST": "Sat, 14 Nov, 1:00 am IST",
-    "startMs": 1794598215000,
-    "startRound": 33931617,
+    "startsAtIST": "Sat, 14 Nov, 1:18 am IST",
+    "startMs": 1794599298000,
+    "startRound": 33931978,
     "callSeconds": 9,
     "limit": 100,
     "whoCanJoin": "anyone",
@@ -1585,18 +1585,18 @@ Answer:
     "payment": {
       "status": "paid",
       "paidBy": "link",
-      "paidMs": 1794587417203
+      "paidMs": 1794588498725
     },
     "pack": 100,
-    "erasureMs": 1794671196000,
+    "erasureMs": 1794672279000,
     "gameMinutes": 14,
     "name": "Annual Day Game",
     "didNotStart": false,
     "waitingFor": null,
     "links": {
-      "console": "https://tambola.test/zc.html?e=CG-AI-983424f6",
-      "guest": "https://tambola.test/z.html?e=CG-AI-983424f6",
-      "bigScreen": "https://tambola.test/big.html?e=CG-AI-983424f6"
+      "console": "https://tambola.test/zc.html?e=CG-AI-4d360227",
+      "guest": "https://tambola.test/z.html?e=CG-AI-4d360227",
+      "bigScreen": "https://tambola.test/big.html?e=CG-AI-4d360227"
     }
   },
   "untrusted_fields": [
@@ -1628,7 +1628,7 @@ Answer:
       {
         "to": "ended",
         "by": "human",
-        "via": "human: the organizer presses stop in their own console"
+        "via": "human: the organizer in their console, or a Host on their Host page, presses stop"
       },
       {
         "to": "ended",
@@ -1636,11 +1636,10 @@ Answer:
         "via": "system: the game is over"
       },
       {
-        "to": "draft",
-        "by"
+        
 ```
 
-### 22. host: `GET /api/ai/v1/tambola/actions/list_guests?game_id=CG-AI-983424f6` -> 200
+### 22. host: `GET /api/ai/v1/tambola/actions/list_guests?game_id=CG-AI-4d360227` -> 200
 
 Answer:
 ```json
@@ -1648,24 +1647,24 @@ Answer:
   "ok": true,
   "action": "list_guests",
   "game": "tambola",
-  "game_id": "CG-AI-983424f6",
+  "game_id": "CG-AI-4d360227",
   "role": "host",
   "state": "running",
   "state_meaning": "The game has started and is being played.",
   "result": {
     "participants": [
       {
-        "pid": "1x6dc0629b4ab9",
+        "pid": "1x21d3e40a0221",
         "jr": 0,
         "role": null
       },
       {
-        "pid": "2x87212f6d4ec8",
+        "pid": "2x09374db7c16e",
         "jr": 0,
         "role": null
       },
       {
-        "pid": "3x03d2b30a3015",
+        "pid": "3xfc70c4ca8d4c",
         "jr": 0,
         "role": null
       }
@@ -1699,7 +1698,7 @@ Answer:
       {
         "to": "ended",
         "by": "human",
-        "via": "human: the organizer presses stop in their own console"
+        "via": "human: the organizer in their console, or a Host on their Host page, presses stop"
       },
       {
         "to": "ended",
@@ -1723,17 +1722,17 @@ Answer:
   },
   "say_to_host": "The game is being played. Numbers and winners are decided by the software.",
   "do_not": [
-    "AI HAND-OVER RULE (fixed by the owner). Before the game starts the AI does all the work for the organizer or host, except payment: create, settings, invites, announcements, status, clone and the rest. Live steps (start the game, pause, resume, stop, next number, draw now, approving or deciding a claim) are NEVER pressed by the AI: it gives the person the game's own page address and says in one plain sentence what to press and when (call live_handover). A game run by the clock has no such button, and the AI says so honestly and gives the live game page to watch. The AI never pays: it may create and share the game's own payment link (typed confirmation first) and a person pays on the game's own payment page, never anywhere else. Publishing consent and confirming a new Host's e-mail and mobile are human steps: the AI st
+    "AI HAND-OVER RULE (fixed by the owner). Before the game starts the AI does all the work for the organizer or host, except payment: create, settings, invites, announcements, status, clone and the rest. Live steps (start the game, pause, resume, stop, next number, draw now, approving or deciding a claim) are NEVER pressed by the AI: it gives the person the game's own page address and says in one plain sentence what to press and when (call live_handover). A game run by the clock has no such button, and the AI says so honestly and gives the live game page to watch. The AI never pays: it may create and share the game's own payment link (typed confirmation first) and a person pays on the game's own payment page, never anywhere else. Publishing consent and confirming a new Host's e-mail and mobile
 ```
 
 ### 23. host: `POST /api/ai/v1/tambola/actions/announce` -> 200
 
-Headers: `{"idempotency-key":"4d48f9ba-94e1-4116-8a66-88f44ce6ae4f"}`
+Headers: `{"idempotency-key":"d4e25d77-a013-401c-a221-ed8be7c336c9"}`
 
 Body:
 ```json
 {
-  "game_id": "CG-AI-983424f6",
+  "game_id": "CG-AI-4d360227",
   "text": "The next round starts in 5 minutes."
 }
 ```
@@ -1744,16 +1743,16 @@ Answer:
   "ok": true,
   "action": "announce",
   "game": "tambola",
-  "game_id": "CG-AI-983424f6",
+  "game_id": "CG-AI-4d360227",
   "role": "host",
   "state": "running",
   "state_meaning": "The game has started and is being played.",
   "result": {
     "ok": true,
     "sent": {
-      "id": "538a5d7f",
+      "id": "275584aa",
       "text": "The next round starts in 5 minutes.",
-      "at": 1794598937534
+      "at": 1794600019044
     }
   },
   "untrusted_fields": [
@@ -1784,7 +1783,7 @@ Answer:
       {
         "to": "ended",
         "by": "human",
-        "via": "human: the organizer presses stop in their own console"
+        "via": "human: the organizer in their console, or a Host on their Host page, presses stop"
       },
       {
         "to": "ended",
@@ -1809,10 +1808,10 @@ Answer:
   "say_to_host": "The message is now shown on every guest's phone.",
   "do_not": [
     "AI HAND-OVER RULE (fixed by the owner). Before the game starts the AI does all the work for the organizer or host, except payment: create, settings, invites, announcements, status, clone and the rest. Live steps (start the game, pause, resume, stop, next number, draw now, approving or deciding a claim) are NEVER pressed by the AI: it gives the person the game's own page address and says in one plain sentence what to press and when (call live_handover). A game run by the clock has no such button, and the AI says so honestly and gives the live game page to watch. The AI never pays: it may create and share the game's own payment link (typed confirmation first) and a person pays on the game's own payment page, never anywhere else. Publishing consent and confirming a new Host's e-mail and mobile are human steps: the AI stops and hands over.",
-    "Never pay for anything, never try to, and never ask the organ
+    "Never pay for anything, never try 
 ```
 
-### 24. host: `GET /api/ai/v1/tambola/actions/game_results?game_id=CG-AI-983424f6` -> 200
+### 24. host: `GET /api/ai/v1/tambola/actions/game_results?game_id=CG-AI-4d360227` -> 200
 
 Answer:
 ```json
@@ -1820,7 +1819,7 @@ Answer:
   "ok": true,
   "action": "game_results",
   "game": "tambola",
-  "game_id": "CG-AI-983424f6",
+  "game_id": "CG-AI-4d360227",
   "role": "host",
   "state": "running",
   "state_meaning": "The game has started and is being played.",
@@ -1851,7 +1850,7 @@ Answer:
       {
         "to": "ended",
         "by": "human",
-        "via": "human: the organizer presses stop in their own console"
+        "via": "human: the organizer in their console, or a Host on their Host page, presses stop"
       },
       {
         "to": "ended",
@@ -1877,10 +1876,10 @@ Answer:
   "do_not": [
     "AI HAND-OVER RULE (fixed by the owner). Before the game starts the AI does all the work for the organizer or host, except payment: create, settings, invites, announcements, status, clone and the rest. Live steps (start the game, pause, resume, stop, next number, draw now, approving or deciding a claim) are NEVER pressed by the AI: it gives the person the game's own page address and says in one plain sentence what to press and when (call live_handover). A game run by the clock has no such button, and the AI says so honestly and gives the live game page to watch. The AI never pays: it may create and share the game's own payment link (typed confirmation first) and a person pays on the game's own payment page, never anywhere else. Publishing consent and confirming a new Host's e-mail and mobile are human steps: the AI stops and hands over.",
     "Never pay for anything, never try to, and never ask the organizer to give you card, bank or UPI details. Payment is a human act on the payment page.",
-    "Never put guests' names, mobile numbers, e-mails, employee or other ID numbers into any field. This API has no field for them. If the organizer offers them
+    "Never put guests' names, mobile numbers, e-mails, employee or other ID numbers into any field. This API has no field for them. I
 ```
 
-### 25. host: `GET /api/ai/v1/tambola/actions/live_handover?game_id=CG-AI-983424f6&step=pause` -> 200
+### 25. host: `GET /api/ai/v1/tambola/actions/live_handover?game_id=CG-AI-4d360227&step=pause` -> 200
 
 Answer:
 ```json
@@ -1888,7 +1887,7 @@ Answer:
   "ok": true,
   "action": "live_handover",
   "game": "tambola",
-  "game_id": "CG-AI-983424f6",
+  "game_id": "CG-AI-4d360227",
   "role": "host",
   "state": "running",
   "state_meaning": "The game has started and is being played.",
@@ -1898,10 +1897,10 @@ Answer:
     "clock_run": false,
     "who_presses": "a person, in their own signed browser (the organizer's console, or a Host's own Host page)",
     "press": "pause",
-    "handover_url": "https://tambola.test/zc.html?e=CG-AI-983424f6",
-    "watch_url": "https://tambola.test/big.html?e=CG-AI-983424f6"
+    "handover_url": "https://tambola.test/zc.html?e=CG-AI-4d360227",
+    "watch_url": "https://tambola.test/big.html?e=CG-AI-4d360227"
   },
-  "say_to_organizer": "Tell the Host: press it on your own Host page (the link the system sent you), or ask the organizer to open the organizer's own console page: https://tambola.test/zc.html?e=CG-AI-983424f6 and press pause themselves. The AI cannot and does not press it, and files nothing in the game. To watch the game: https://tambola.test/big.html?e=CG-AI-983424f6",
+  "say_to_organizer": "Tell the Host: press it on your own Host page (the link the system sent you), or ask the organizer to open the organizer's own console page: https://tambola.test/zc.html?e=CG-AI-4d360227 and press pause themselves. The AI cannot and does not press it, and files nothing in the game. To watch the game: https://tambola.test/big.html?e=CG-AI-4d360227",
   "allowed_next_actions": [
     "game_status",
     "list_guests",
@@ -1925,7 +1924,7 @@ Answer:
       {
         "to": "ended",
         "by": "human",
-        "via": "human: the organizer presses stop in their own console"
+        "via": "human: the organizer in their console, or a Host on their Host page, presses stop"
       },
       {
         "to": "ended",
@@ -1947,12 +1946,12 @@ Answer:
       "host_lifecycle"
     ]
   },
-  "say_to_host": "Tell the Host: press it on your own Host page (the link the system sent you), or ask the organizer to open the organizer's own console page: https://tambola.test/zc.html?e=CG-AI-983424f6 and press pause themselves. The AI cannot and does not press it, and files nothing in the game. To watch the game: https://tambola.test/big.html?e=CG-AI-983424f6",
+  "say_to_host": "Tell the Host: press it on your own Host page (the link the system sent you), or ask the organizer to open the organizer's own console page: https://tambola.test/zc.html?e=CG-AI-4d360227 and press pause themselves. The AI cannot and does not press it, and files nothing in the game. To watch the game: https://tambola.test/big.html?e=CG-AI-4d360227",
   "do_not": [
-    "AI HAND-OVER RULE (fixed by the owner). Before the game starts the AI does all the work for the organizer or host, except payment: create, settings, invites, announcements, status, clone and the rest. Live steps (start the game, pause, resume, stop, next number, draw now, approving or deciding 
+    "AI HAND-OVER RULE (fixed by the owner). Before the game starts the AI does all the work for the organizer or host, except payment: create, settings, invites, announcements, status, clone and the rest. Live steps (start the game, pause, resume, stop, next number, draw 
 ```
 
-### 26. host: `GET /api/ai/v1/tambola/actions/list_prizes?game_id=CG-AI-983424f6` -> 200
+### 26. host: `GET /api/ai/v1/tambola/actions/list_prizes?game_id=CG-AI-4d360227` -> 200
 
 Answer:
 ```json
@@ -1960,7 +1959,7 @@ Answer:
   "ok": true,
   "action": "list_prizes",
   "game": "tambola",
-  "game_id": "CG-AI-983424f6",
+  "game_id": "CG-AI-4d360227",
   "role": "host",
   "state": "running",
   "state_meaning": "The game has started and is being played.",
@@ -1991,7 +1990,7 @@ Answer:
       {
         "to": "ended",
         "by": "human",
-        "via": "human: the organizer presses stop in their own console"
+        "via": "human: the organizer in their console, or a Host on their Host page, presses stop"
       },
       {
         "to": "ended",
@@ -2017,7 +2016,7 @@ Answer:
   "do_not": [
     "AI HAND-OVER RULE (fixed by the owner). Before the game starts the AI does all the work for the organizer or host, except payment: create, settings, invites, announcements, status, clone and the rest. Live steps (start the game, pause, resume, stop, next number, draw now, approving or deciding a claim) are NEVER pressed by the AI: it gives the person the game's own page address and says in one plain sentence what to press and when (call live_handover). A game run by the clock has no such button, and the AI says so honestly and gives the live game page to watch. The AI never pays: it may create and share the game's own payment link (typed confirmation first) and a person pays on the game's own payment page, never anywhere else. Publishing consent and confirming a new Host's e-mail and mobile are human steps: the AI stops and hands over.",
     "Never pay for anything, never try to, and never ask the organizer to give you card, bank or UPI details. Payment is a human act on the payment page.",
-    "Never put guests' names, mobile numbers, e-mails, employee or other ID numbers into any field. This API has no field for them. If the organizer offers them, 
+    "Never put guests' names, mobile numbers, e-mails, employee or other ID numbers into any field. This API has no field for them. If 
 ```
 
 ### 27. host: `POST /api/ai/v1/tambola/actions/mark_prize_given` -> 404
@@ -2025,7 +2024,7 @@ Answer:
 Body:
 ```json
 {
-  "game_id": "CG-AI-983424f6",
+  "game_id": "CG-AI-4d360227",
   "round": 1,
   "house": "early5",
   "place": 1,
@@ -2040,7 +2039,7 @@ Answer:
   "ok": false,
   "action": "mark_prize_given",
   "game": "tambola",
-  "game_id": "CG-AI-983424f6",
+  "game_id": "CG-AI-4d360227",
   "role": "host",
   "state": "running",
   "state_meaning": "The game has started and is being played.",
@@ -2074,7 +2073,7 @@ Answer:
       {
         "to": "ended",
         "by": "human",
-        "via": "human: the organizer presses stop in their own console"
+        "via": "human: the organizer in their console, or a Host on their Host page, presses stop"
       },
       {
         "to": "ended",
@@ -2100,10 +2099,10 @@ Answer:
   "do_not": [
     "AI HAND-OVER RULE (fixed by the owner). Before the game starts the AI does all the work for the organizer or host, except payment: create, settings, invites, announcements, status, clone and the rest. Live steps (start the game, pause, resume, stop, next number, draw now, approving or deciding a claim) are NEVER pressed by the AI: it gives the person the game's own page address and says in one plain sentence what to press and when (call live_handover). A game run by the clock has no such button, and the AI says so honestly and gives the live game page to watch. The AI never pays: it may create and share the game's own payment link (typed confirmation first) and a person pays on the game's own payment page, never anywhere else. Publishing consent and confirming a new Host's e-mail and mobile are human steps: the AI stops and hands over.",
     "Never pay for anything, never try to, and never ask the organizer to give you card, bank or UPI details. Payment is a human act on the payment page.",
-    "Never put guests' names, mobile numbers, e-mails, employee or other ID numbers into any field. This API has no field for them. If the organizer offers them, say: please load guests i
+    "Never put guests' names, mobile numbers, e-mails, employee or other ID numbers into any field. This API has no field for them. If the organizer offers them
 ```
 
-### 28. host: `GET /api/ai/v1/tambola/actions/game_timeline?game_id=CG-AI-983424f6` -> 200
+### 28. host: `GET /api/ai/v1/tambola/actions/game_timeline?game_id=CG-AI-4d360227` -> 200
 
 Answer:
 ```json
@@ -2111,16 +2110,16 @@ Answer:
   "ok": true,
   "action": "game_timeline",
   "game": "tambola",
-  "game_id": "CG-AI-983424f6",
+  "game_id": "CG-AI-4d360227",
   "role": "host",
   "state": "running",
   "state_meaning": "The game has started and is being played.",
   "result": {
-    "endMs": 1794599196000,
+    "endMs": 1794600279000,
     "endSrc": "schedule",
     "reportSent": false,
     "purged": false,
-    "personalDeleteAtMs": 1794671196000,
+    "personalDeleteAtMs": 1794672279000,
     "fullDeleteAtMs": 1826217000000,
     "started": true
   },
@@ -2148,7 +2147,7 @@ Answer:
       {
         "to": "ended",
         "by": "human",
-        "via": "human: the organizer presses stop in their own console"
+        "via": "human: the organizer in their console, or a Host on their Host page, presses stop"
       },
       {
         "to": "ended",
@@ -2173,5 +2172,5 @@ Answer:
   "say_to_host": "The game is being played. Numbers and winners are decided by the software.",
   "do_not": [
     "AI HAND-OVER RULE (fixed by the owner). Before the game starts the AI does all the work for the organizer or host, except payment: create, settings, invites, announcements, status, clone and the rest. Live steps (start the game, pause, resume, stop, next number, draw now, approving or deciding a claim) are NEVER pressed by the AI: it gives the person the game's own page address and says in one plain sentence what to press and when (call live_handover). A game run by the clock has no such button, and the AI says so honestly and gives the live game page to watch. The AI never pays: it may create and share the game's own payment link (typed confirmation first) and a person pays on the game's own payment page, never anywhere else. Publishing consent and confirming a new Host's e-mail and mobile are human steps: the AI stops and hands over.",
-    "Never pay for anything, never try to, and never ask the organizer to give you card, bank or UPI details. Payment is a human act on
+    "Never pay for anything, never try to, and never ask the organizer to give you card, bank or UPI details
 ```

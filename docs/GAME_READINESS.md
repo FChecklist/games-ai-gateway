@@ -5,7 +5,7 @@ The AI hand-over rule (owner): before the start the AI does the work except paym
 How to read this. READY means: the gateway has an adapter for the game, the generated documents come from its code, and the contract tests, the simulated organizer and host, and the negative tests all pass against a local copy of it. Only Corporate Tambola is READY. PARTLY means the game has the routes the shared action list needs but the adapter, harness and tests do not exist yet, or a known difference stops one of the shared actions. NOT READY means a needed route is missing.
 
 Evidence used, so nobody has to guess where a statement comes from:
-- **[tested]** run by this project against the real Corporate Tambola code (106 tests, including three full lifecycle walks: the game, the organizer and the Host, the six approved additions and the AI hand-over rule).
+- **[tested]** run by this project against the real Corporate Tambola code (108 tests, including three full lifecycle walks: the game, the organizer and the Host, the six approved additions and the AI hand-over rule).
 - **[code]** measured by this project: every route the Tambola adapter uses was looked up in each other game's source (`apps/edge/src/worker.ts` and the files beside it) and fingerprinted. All 21 routes exist in all six games. Where the fingerprints are equal the code is identical.
 - **[boss]** taken from the boss session's survey (`AI shared action list.md`, 2026-11-13) and **not re-checked** here. The survey read code too, and made no live calls.
 - **Nothing was run against a live site and no other game was started.**
@@ -14,7 +14,7 @@ Evidence used, so nobody has to guess where a statement comes from:
 
 | Game | Verdict | One-line reason |
 |---|---|---|
-| Corporate Tambola | **READY** (phase 1, as far as the game allows) | adapter, harness, 106 tests pass (all three lifecycles walked); 30 actions; start is automatic, calls and claims are done by the software and the phones; pause and stop are pressed by the organizer (the AI hands over the page) |
+| Corporate Tambola | **READY** (phase 1, as far as the game allows) | adapter, harness, 108 tests pass (all three lifecycles walked); 30 actions; start is automatic, calls and claims are done by the software and the phones; pause and stop are pressed by the organizer (the AI hands over the page) |
 | Bingo | **PARTLY** | all 21 routes exist; create, settings, summary, control, results and prizes differ from Tambola; call speed 12 only [boss]; ID-only join depends on a live flag [boss] |
 | Snakes and Ladders | **PARTLY** (weakest) | routes exist; call speed must be exactly 10 and the size cap is 2000, while its own AI guide says otherwise [boss]; older consent flow in places [boss] |
 | Tic Tac Toe | **PARTLY** | has real pause, resume, end and settle routes, but only for a master key or a direct host, and the classic start needs the organizer's browser [boss] |
@@ -113,7 +113,7 @@ Stage x role x route x status, for the whole game, the organizer and the Host. G
 | `draft` | configure | organizer: change_settings -> draft; organizer: set_guest_invites -> draft; organizer: change_extra_settings -> draft; organizer: create_payment_link -> draft; human: a person pays on the payment page (the payment publishes and schedules the game) -> scheduled; human: the organizer publishes the game in the console (needs their own e-mail, mobile and tick-boxes) -> awaiting_payment; organizer: cancel_game -> cancelled; organizer: clone_game -> draft (new game id); system: an unpublished draft is forgotten after 30 days -> no_game |
 | `awaiting_payment` | payment | organizer: change_settings -> awaiting_payment; organizer: set_guest_invites -> awaiting_payment; organizer: change_extra_settings -> awaiting_payment; organizer: create_payment_link -> awaiting_payment; human: a person pays on the payment page -> scheduled; system: nobody paid before the start time -> did_not_start; organizer: cancel_game -> cancelled; organizer: clone_game -> draft (new game id) |
 | `scheduled` | ready | organizer: change_settings -> scheduled; organizer: set_guest_invites -> scheduled; organizer: change_extra_settings -> scheduled; organizer or host: announce -> scheduled; organizer or host: live_handover -> scheduled; system: the start time arrives -> running; organizer: cancel_game -> cancelled; organizer: clone_game -> draft (new game id) |
-| `running` | live | organizer or host: announce -> running; organizer or host: mark_prize_given -> running; organizer or host: live_handover -> running; human: a person presses pause or resume in their own console or Host page -> running; human: the organizer presses stop in their own console -> ended; system: the game is over -> ended; organizer: clone_game -> draft (new game id) |
+| `running` | live | organizer or host: announce -> running; organizer or host: mark_prize_given -> running; organizer or host: live_handover -> running; human: a person presses pause or resume in their own console or Host page -> running; human: the organizer in their console, or a Host on their Host page, presses stop -> ended; system: the game is over -> ended; organizer: clone_game -> draft (new game id) |
 | `ended` (final) | post_game | organizer or host: mark_prize_given -> ended; organizer: erase_guest_data -> ended; system: guest data is erased within 24 hours of the end -> ended; organizer: clone_game -> draft (new game id) |
 | `cancelled` | close | organizer: reopen_game -> scheduled; organizer: erase_guest_data -> cancelled; organizer: clone_game -> draft (new game id); organizer: create_game -> draft (new game id) |
 | `did_not_start` (final) | close | organizer: clone_game -> draft (new game id); organizer: create_game -> draft (new game id) |
@@ -150,7 +150,7 @@ Stage x role x route x status, for the whole game, the organizer and the Host. G
 | G26 | live | Numbers are called by the software from a public random source | system | (none) | AUTOMATIC |  |
 | G27 | live | A guest claims a prize and an organizer approves or rejects the claim | guest | (none) | NOT_APPLICABLE |  |
 | G28 | live | Hand over a pause, resume or stop: the AI gives the person the game's own page and says what to press | organizer, host | `GET /api/z/{game_id}/summary` | READY |  |
-| G29 | live | Press pause, resume or stop in the organizer's own console | human | (none) | HUMAN | D4 |
+| G29 | live | Press pause, resume or stop in a signed browser (the organizer's console or a Host's own Host page) | human | (none) | HUMAN | D4 |
 | G30 | live | See the open pause and stop requests | organizer | `GET /api/z/{game_id}/control/request` | READY |  |
 | G31 | live | Read which prizes have been won so far | organizer, host | `GET /api/z/{game_id}/results` | READY |  |
 | G32 | live | A Host presses the next number (host-calling mode) | host | (none) | GAP | needs a game change, D27 |

@@ -301,7 +301,7 @@ Next: the answer's `allowed_next_actions` leads to step 6.
 Ask exactly:
 - "Which live step is it: start, pause, resume, stop, next number, draw now or a claim?"
 
-Say: The AI never presses pause, resume or stop and files nothing. Give the person the page address and say what to press: the organizer presses it in their own console.
+Say: The AI never presses pause, resume or stop and files nothing. Give the person the page address and say what to press: a person presses it in their own browser: the organizer in the console, or a Host on their own Host page.
 
 Expect: result.handover_url and result.press (or clock_run = true and result.watch_url).
 
@@ -634,9 +634,9 @@ Expect: hand_over.handover_url and hand_over.press.
 
 Next: the answer's `allowed_next_actions` leads to step 19.
 
-**Step 19. The organizer presses it in their own console** (stage live, by human) , no call: a person does this
+**Step 19. A person presses it in their own browser** (stage live, by human) , no call: a person does this
 
-Say: Tell the organizer: open the page and press the button yourself. Only your browser can sign it.
+Say: Tell the person: open the page and press the button yourself. Only a browser that holds the game's signing key can do it: the organizer's console, or a Host's own Host page.
 
 Expect: Nothing to call.
 
@@ -977,9 +977,9 @@ Expect: hand_over.handover_url and hand_over.press.
 
 Next: the answer's `allowed_next_actions` leads to step 10.
 
-**Step 10. The organizer presses it in their own console** (stage run, by human) , no call: a person does this
+**Step 10. A person presses it in their own browser** (stage run, by human) , no call: a person does this
 
-Say: Only the organizer's browser can sign it.
+Say: Only a browser that holds the game's signing key can do it: the organizer's console, or a Host's own Host page.
 
 Expect: Nothing to call.
 
@@ -1073,7 +1073,7 @@ Three linked playbooks walk the whole life: `game_lifecycle`, `organizer_lifecyc
 | `draft` | configure | organizer: change_settings -> draft; organizer: set_guest_invites -> draft; organizer: change_extra_settings -> draft; organizer: create_payment_link -> draft; human: a person pays on the payment page (the payment publishes and schedules the game) -> scheduled; human: the organizer publishes the game in the console (needs their own e-mail, mobile and tick-boxes) -> awaiting_payment; organizer: cancel_game -> cancelled; organizer: clone_game -> draft (new game id); system: an unpublished draft is forgotten after 30 days -> no_game |
 | `awaiting_payment` | payment | organizer: change_settings -> awaiting_payment; organizer: set_guest_invites -> awaiting_payment; organizer: change_extra_settings -> awaiting_payment; organizer: create_payment_link -> awaiting_payment; human: a person pays on the payment page -> scheduled; system: nobody paid before the start time -> did_not_start; organizer: cancel_game -> cancelled; organizer: clone_game -> draft (new game id) |
 | `scheduled` | ready | organizer: change_settings -> scheduled; organizer: set_guest_invites -> scheduled; organizer: change_extra_settings -> scheduled; organizer or host: announce -> scheduled; organizer or host: live_handover -> scheduled; system: the start time arrives -> running; organizer: cancel_game -> cancelled; organizer: clone_game -> draft (new game id) |
-| `running` | live | organizer or host: announce -> running; organizer or host: mark_prize_given -> running; organizer or host: live_handover -> running; human: a person presses pause or resume in their own console or Host page -> running; human: the organizer presses stop in their own console -> ended; system: the game is over -> ended; organizer: clone_game -> draft (new game id) |
+| `running` | live | organizer or host: announce -> running; organizer or host: mark_prize_given -> running; organizer or host: live_handover -> running; human: a person presses pause or resume in their own console or Host page -> running; human: the organizer in their console, or a Host on their Host page, presses stop -> ended; system: the game is over -> ended; organizer: clone_game -> draft (new game id) |
 | `ended` (final) | post_game | organizer or host: mark_prize_given -> ended; organizer: erase_guest_data -> ended; system: guest data is erased within 24 hours of the end -> ended; organizer: clone_game -> draft (new game id) |
 | `cancelled` | close | organizer: reopen_game -> scheduled; organizer: erase_guest_data -> cancelled; organizer: clone_game -> draft (new game id); organizer: create_game -> draft (new game id) |
 | `did_not_start` (final) | close | organizer: clone_game -> draft (new game id); organizer: create_game -> draft (new game id) |
@@ -1112,7 +1112,7 @@ Stages: create (Create), configure (Configure), invite (Invite and guests), paym
 | G26 | live | Numbers are called by the software from a public random source | system | (none) | AUTOMATIC |  |
 | G27 | live | A guest claims a prize and an organizer approves or rejects the claim | guest | (none) | NOT_APPLICABLE |  |
 | G28 | live | Hand over a pause, resume or stop: the AI gives the person the game's own page and says what to press | organizer, host | `GET /api/z/{game_id}/summary` | READY |  |
-| G29 | live | Press pause, resume or stop in the organizer's own console | human | (none) | HUMAN | D4 |
+| G29 | live | Press pause, resume or stop in a signed browser (the organizer's console or a Host's own Host page) | human | (none) | HUMAN | D4 |
 | G30 | live | See the open pause and stop requests | organizer | `GET /api/z/{game_id}/control/request` | READY |  |
 | G31 | live | Read which prizes have been won so far | organizer, host | `GET /api/z/{game_id}/results` | READY |  |
 | G32 | live | A Host presses the next number (host-calling mode) | host | (none) | GAP | needs a game change, D27 |
@@ -1316,7 +1316,7 @@ Stages: receive (Receive the host key), assigned (See the game), prechecks (Chec
 
 **host lifecycle, Run the game**
 
-- (host) Can I pause or stop the game? Not through the AI: these are live actions. The AI calls live_handover and gives the organizer the console page; the organizer presses it in their own console.
+- (host) Can I pause or stop the game? Not through the AI: these are live actions. The AI calls live_handover and gives you the page to press it yourself: your own Host page, or the organizer's console.
 - (host) Can I press the next number? Not through this API (decision D27): in host-calling mode it needs your own browser.
 
 **host lifecycle, When something is wrong**
@@ -1691,7 +1691,7 @@ The game e-mails the organizer a new AI work key that works for 24 hours (a safe
 | `create_invites` | partial | set_guest_invites switches guest invitations on. Personal invite lists (names and numbers) are loaded by the organizer in the console; the gateway never handles personal data. |
 | `create_payment_link` | api | `create_payment_link` |
 | `delete_data` | api | `erase_guest_data` |
-| `end_game` | handover | The AI never presses stop, pause or resume. It calls live_handover, gives the organizer the console page and says what to press; only the organizer presses it. Before the start, cancel_game ends it. |
+| `end_game` | handover | The AI never presses stop, pause or resume. It calls live_handover, gives the person the page and says what to press; only a person presses it: the organizer in their console, or a Host on their own Host page. Before the start, cancel_game ends it. |
 | `end_or_delete_game` | api | `cancel_game`, `live_handover` |
 | `fresh_ai_key` | api | `request_fresh_ai_key` |
 | `game_status` | api | `game_status` |
@@ -1813,7 +1813,7 @@ Corporate Tambola is a game for a closed group: guests join through the organize
 
 **Who does what: the system, the organizer, the host, the guests?**
 
-The system only provide the online software. The organizer runs the game and gives the prizes. Guests pay nothing. The organizer builds the game, chooses the prizes, shares the payment link and the guest link. A host (up to 5 per organizer) helps while the game runs: messages and prize hand-over; pause and stop are pressed by the organizer. Guests play on their own phones. The software calls the numbers and decides the winners.
+The system only provide the online software. The organizer runs the game and gives the prizes. Guests pay nothing. The organizer builds the game, chooses the prizes, shares the payment link and the guest link. A host (up to 5 per organizer) helps while the game runs: messages and prize hand-over; pause and stop are pressed by the organizer or a Host in their own browser. Guests play on their own phones. The software calls the numbers and decides the winners.
 
 **What can the AI assistant do through this gateway?**
 
@@ -1885,7 +1885,7 @@ A game can have up to 5 rounds, many prize types, brand moments (5 for each tick
 
 **How do I start the game, and how do I end it?**
 
-A paid game starts by itself at its start time. There is no start button: the AI starts nothing and gives the person the live game page to watch (live_handover). The AI never presses stop, pause or resume. It calls live_handover, gives the organizer the console page and says what to press; only the organizer presses it. Before the start, cancel_game ends it.
+A paid game starts by itself at its start time. There is no start button: the AI starts nothing and gives the person the live game page to watch (live_handover). The AI never presses stop, pause or resume. It calls live_handover, gives the person the page and says what to press; only a person presses it: the organizer in their console, or a Host on their own Host page. Before the start, cancel_game ends it.
 
 **Why does the AI ask me to type a sentence?**
 

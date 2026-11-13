@@ -290,7 +290,7 @@ test("NEGATIVE: paying. No step pays; the only payment is the human hook; the ga
   assert.deepEqual(bad, [], "forbidden game routes called by the gateway");
   assert.ok(!calls.some((c) => /\/paylink\//.test(c) && c.startsWith("POST")), "the pay page of the game is never posted to by the gateway");
   const only = new Set(calls.filter((c) => c.startsWith("POST")).map((c) => c.split(" ")[1].replace(/^(\/api\/z\/)[A-Za-z0-9_-]{3,40}/, "$1{id}")));
-  const allowedPosts = new Set(["/api/z", "/api/z/{id}/settings", "/api/z/{id}/paylink", "/api/z/{id}/cancel", "/api/z/{id}/erase", "/api/z/{id}/announce", "/api/z/{id}/prizegiven", "/api/z/{id}/control/request", "/api/z/{id}/clone", "/api/org/team/retire"]);
+  const allowedPosts = new Set(["/api/z", "/api/z/{id}/settings", "/api/z/{id}/paylink", "/api/z/{id}/cancel", "/api/z/{id}/erase", "/api/z/{id}/announce", "/api/z/{id}/prizegiven", "/api/z/{id}/clone", "/api/org/team/retire"]);
   for (const p of only) assert.ok(allowedPosts.has(p), `unexpected POST to the game: ${p}`);
   const pay = lc.state_machine.draft.transitions.find((t) => t.to === "scheduled");
   assert.equal(pay.by, "human");
