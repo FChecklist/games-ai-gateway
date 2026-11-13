@@ -129,6 +129,12 @@ test("handOver (pure): clock-run steps have no button, no address to press and a
     assert.equal(h.result.watch_url, urls.watchUrl); assert.ok(h.say.includes(urls.watchUrl)); assert.match(h.say, /There is no /); assert.match(h.say, /presses nothing and invents no button/);
     assert.ok(!/press (the|a) /.test(h.say.replace("presses nothing", "")), `${step}: ${h.say}`);
   }
+  // Start by hand: a person presses Start (organizer or Host), the AI never does, and nothing says "there is no start button"
+  for (const role of ["organizer", "host"]) {
+    const h = handOver("start", { role, ...urls, startMode: "manual" });
+    assert.equal(h.result.ai_presses, false); assert.equal(h.result.clock_run, false); assert.equal(h.result.press, "Start"); assert.equal(h.result.handover_url, urls.consoleUrl);
+    assert.match(h.say, /Start by hand/); assert.match(h.say, /cannot and does not press it/); assert.ok(!/There is no start button/.test(h.say), h.say);
+  }
   for (const step of ["pause", "resume", "stop"]) {
     const o = handOver(step, { role: "organizer", ...urls }), hs = handOver(step, { role: "host", ...urls });
     assert.equal(o.result.ai_presses, false); assert.equal(o.result.clock_run, false); assert.equal(o.result.handover_url, urls.consoleUrl); assert.ok(o.result.press.startsWith(step));

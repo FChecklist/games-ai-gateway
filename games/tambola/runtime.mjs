@@ -49,7 +49,7 @@ export const runners = {
     const sr = await startRound(io, input.start_at);
     // the id never contains text typed by a person (the name could be an attempt at prompt injection): CG-AI-<8 random hex>
     const game_id = input.game_id ?? `CG-AI-${hex(4)}`;
-    const body = { id: game_id, startRound: sr.startRound, callSeconds: input.calling_speed_seconds ?? 9, cap: input.max_players, name: input.name, tickets: input.tickets ?? 1, rounds: input.rounds ?? 1 };
+    const body = { id: game_id, startRound: sr.startRound, callSeconds: input.calling_speed_seconds ?? 12, cap: input.max_players, name: input.name, tickets: input.tickets ?? 1, rounds: input.rounds ?? 1 };
     const r = await io.must("create", { body });
     if (r.json?.existed) throw io.refuse("game_id_taken", "That game id is already used. Choose another id, or leave it empty so the system makes one.", { status: 409 });
     return { game_id, result: (await io.must("summary", { params: { game_id } })).json, say_key: "created" };
@@ -141,7 +141,7 @@ export const runners = {
     const s = (await io.must("summary", { params: { game_id: input.game_id } })).json ?? {};
     const consoleUrl = typeof s.links?.console === "string" ? s.links.console : null;
     const watchUrl = typeof s.links?.bigScreen === "string" ? s.links.bigScreen : null;
-    const h = handOver(input.step, { role: io.role, consoleUrl, watchUrl, callMode: s.callMode, limit: Number(s.limit), pauseMax: Number(io.rules?.pause_max_participants) });
+    const h = handOver(input.step, { role: io.role, consoleUrl, watchUrl, callMode: s.callMode, startMode: s.startMode, limit: Number(s.limit), pauseMax: Number(io.rules?.pause_max_participants) });
     return { game_id: input.game_id, result: h.result, say_text: h.say };
   },
 
@@ -238,18 +238,22 @@ export const runners = {
  *  - more than pauseMax people: the game has no pause, resume or stop at all;
  *  - otherwise numbers and claims run by the clock (no button), and pause, resume and stop are pressed in a signed browser (the organizer's console, or a Host's own Host page).
  */
-export function handOver(step, { role = "organizer", consoleUrl = null, watchUrl = null, callMode = "auto", limit = null, pauseMax = null } = {}) {
+export function handOver(step, { role = "organizer", consoleUrl = null, watchUrl = null, callMode = "auto", startMode = "auto", limit = null, pauseMax = null } = {}) {
   const hostCalling = callMode === "host";
   const noPause = Number.isFinite(limit) && Number.isFinite(pauseMax) && limit > pauseMax;
   const watch = watchUrl ? `Open the live game page to watch it: ${watchUrl}` : "The live game page appears once the game is published and paid. There is nothing to press.";
   const page = consoleUrl ? `the organizer's own console page: ${consoleUrl}` : "the organizer's own console (the game gave no page address, so ask the organizer to open their console)";
   const base = (over) => ({ step, ai_presses: false, clock_run: false, who_presses: "nobody", press: null, handover_url: null, watch_url: watchUrl, ...over });
+  if (step === "start" && startMode === "manual") {
+    const who = role === "host" ? "Tell the Host: this game is set to Start by hand, so the organizer or you press Start at the start time, on your own Host page (the link the system sent you). It cannot be pressed before the start time." : `Tell the organizer: this game is set to Start by hand, so you or a Host press Start at the start time, never before it. You press it in ${page}; a Host presses it on their own Host page (the link the system sent them).`;
+    return { result: base({ who_presses: "the organizer in their console, or a Host on their own Host page", press: "Start", handover_url: consoleUrl }), say: `${who} The AI cannot and does not press it, and files nothing in the game. If nobody presses it, the game does not start. ${watchUrl ? `To watch: ${watchUrl}` : ""}`.trim() };
+  }
   if (step === "next_number" && hostCalling) {
     const who = role === "host" ? "Tell the Host: this game is in host-calling mode, so you press Next number yourself for every number, on your own Host page (the link the system sent you). The organizer can also press it in their console." : `Tell the organizer: this game is in host-calling mode, so you or a Host press Next number for every number. You press it in ${page}; a Host presses it on their own Host page (the link the system sent them).`;
     return { result: base({ who_presses: "the organizer in their console, or a Host on their own Host page", press: "next number", handover_url: consoleUrl }), say: `${who} The AI cannot and does not press it, and files nothing in the game. The software still decides which number comes. If nobody presses, the game waits. ${watchUrl ? `To watch: ${watchUrl}` : ""}`.trim() };
   }
   if (["start", "next_number", "draw_now", "decide_claim"].includes(step)) {
-    const what = { start: "There is no start button: a paid game starts by itself at its start time.", next_number: "There is no next-number button in this game: the software calls every number from a public random source.", draw_now: "There is no draw-now button in Corporate Tambola: the software calls the numbers by the clock.", decide_claim: "There is no claim for the AI to approve or decide: the guests' phones agree on a winner and the software records it. If a prize must go to someone else, only a person can change it, in the organizer's console or on a Host's own Host page; the AI never does." }[step];
+    const what = { start: "There is no start button in this game: a paid game starts by itself at its start time (the organizer can change this to Start by hand in the console; then the AI hands the Start over).", next_number: "There is no next-number button in this game: the software calls every number from a public random source.", draw_now: "There is no draw-now button in Corporate Tambola: the software calls the numbers by the clock.", decide_claim: "There is no claim for the AI to approve or decide: the guests' phones agree on a winner and the software records it. If a prize must go to someone else, only a person can change it, in the organizer's console or on a Host's own Host page; the AI never does." }[step];
     const extra = hostCalling && step !== "decide_claim" ? " In this game a Host presses Next number for every number (host-calling mode): ask for next_number to hand that over." : "";
     return { result: base({ clock_run: true, who_presses: "nobody: the clock and the software do it" }), say: `${what}${extra} The AI presses nothing and invents no button. ${watch}` };
   }

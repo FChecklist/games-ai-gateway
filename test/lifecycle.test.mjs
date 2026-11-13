@@ -25,7 +25,7 @@ after(() => H?.stop());
 
 const person = (answers, confirm = async (p) => p) => ({ answers, ask: async (f, ask) => { throw new Error(`The person was asked "${ask}" for ${f} but has no answer`); }, confirm });
 const orgAnswers = () => ({
-  name: "Annual Day Game", start_at: startAtIn(3 * HOUR), max_players: 100, calling_speed_seconds: 9, tickets: 1, rounds: 1,
+  name: "Annual Day Game", start_at: startAtIn(3 * HOUR), max_players: 100, calling_speed_seconds: 12, tickets: 1, rounds: 1,
   prizes: [{ house: "early5", place: 1, text: "Gift voucher worth Rs 500" }, { house: "full", place: 1, text: "Gift voucher worth Rs 1000" }],
   on: true, per_guest: 2, categories: ["colleagues"], text: "Welcome everyone. The game starts soon.", step: "start",
 });

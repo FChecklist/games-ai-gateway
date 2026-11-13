@@ -21,7 +21,7 @@ const person = (answers) => ({ answers, ask: async (f, ask) => { throw new Error
 
 test("organizer playbook: create a game, set prizes, create and share the payment link, payment arrives, game is scheduled", async () => {
   const p = person({
-    name: "Annual Day Game", start_at: startAtIn(3 * 3600_000), max_players: 100, calling_speed_seconds: 9, tickets: 1, rounds: 1,
+    name: "Annual Day Game", start_at: startAtIn(3 * 3600_000), max_players: 100, calling_speed_seconds: 12, tickets: 1, rounds: 1,
     prizes: [{ house: "early5", place: 1, text: "Gift voucher worth Rs 500" }, { house: "full", place: 1, text: "Gift voucher worth Rs 1000" }],
     on: true, per_guest: 2, categories: ["colleagues"], text: "Welcome everyone. The game starts soon.", step: "start",
   });

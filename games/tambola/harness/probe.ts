@@ -12,7 +12,7 @@ type Sample = (c: { id: string; startRound: number; token: string; payUrl: strin
 const samples: Record<string, Sample> = {
   whoami: () => ({}),
   schedule: () => ({ query: { at: new Date(Date.now() + 5 * 3600_000).toISOString() } }),
-  create: (c) => ({ body: { id: c.id + "N", startRound: c.startRound, callSeconds: 9, cap: 100, name: "Probe" } }),
+  create: (c) => ({ body: { id: c.id + "N", startRound: c.startRound, callSeconds: 12, cap: 100, name: "Probe" } }),
   history: () => ({}),
   team: () => ({}),
   summary: () => ({}),
@@ -44,7 +44,7 @@ async function fresh(draftOnly: boolean) {
   const org = await W.organizer(); const other = await W.organizer(); const host = await W.host(org.key);
   const startRound = await W.startRoundIn(5 * 3600_000);
   const id = "PROBE" + Math.random().toString(36).slice(2, 9).toUpperCase();
-  const mk = await W.game("POST", "/api/z", { id, startRound, callSeconds: 9, cap: 100, name: "Probe" }, { "x-organizer": org.key }, false);
+  const mk = await W.game("POST", "/api/z", { id, startRound, callSeconds: 12, cap: 100, name: "Probe" }, { "x-organizer": org.key }, false);
   if (mk.status !== 200) throw new Error("probe setup: create failed " + mk.status);
   const pl = await W.j(await W.game("POST", `/api/z/${id}/paylink`, {}, { "x-organizer": org.key }));
   let payUrl: string = pl.url;

@@ -30,7 +30,7 @@ Each row above is proven by `test/drift.test.mjs`, which makes the change in an 
 
 ## A real example (run on 2026-11-13)
 
-The gateway was generated from the Corporate Tambola checkout at `C:\ct\tambola` (master, commit 2968f4c, 23 Oct 2026). The game's working line has moved since: the boss survey read commit c6897f2 (13 Nov 2026, branch `t99/setup-path-2026-11-13` of `C:\ct\test-sites\tambola`), 478 commits and about 1,000 changed lines in the main worker file further on.
+(Historical: on 2026-11-13 the gateway was regenerated against the live commit c6897f2; see `OWNER_DEPLOY_NOTE.md`.) The gateway was first generated from the Corporate Tambola checkout at `C:\ct\tambola` (master, commit 2968f4c, 23 Oct 2026). The game's working line has moved since: the boss survey read commit c6897f2 (13 Nov 2026, branch `t99/setup-path-2026-11-13` of `C:\ct\test-sites\tambola`), 478 commits and about 1,000 changed lines in the main worker file further on.
 That commit was unpacked read-only into a scratch folder and the drift guard was run against it:
 
 ```

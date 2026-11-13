@@ -15,7 +15,7 @@ export function createWorld() {
   const reset = () => {
     try { raw?.close(); } catch { /* none yet */ }
     const d = makeD1(); raw = d.raw; visits.resetRate?.(); clockOffset = 0;
-    env = { DB: d.db, ORGANIZER_SECRET: "harness-platform-secret", DAILY_WRITE_BUDGET: "100000000", DATA_KEY: "harness-dk", PHONE_SALT: "harness-salt", TEST_MODE: "1", PUBLIC_ORIGIN: "https://tambola.test" };
+    env = { DB: d.db, ORGANIZER_SECRET: "harness-platform-secret", DAILY_WRITE_BUDGET: "100000000", DATA_KEY: "harness-dk", PHONE_SALT: "harness-salt", TEST_MODE: "1", ONLY_12S: "1", PUBLIC_ORIGIN: "https://tambola.test" };
     raw.run("UPDATE mode SET mode='TEST', changed_ms=?, reason='harness' WHERE id=1", [Date.now()]);
   };
   reset();

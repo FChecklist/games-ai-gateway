@@ -8,7 +8,7 @@
 const GAME_ID = { type: "string", pattern: "^[A-Za-z0-9_-]{4,40}$", ask: "Which game? (the game id the system gave when it was created)" };
 const START_AT = { type: "string", format: "date-time", ask: "On which date and at what time should the game start? (include the time zone, for example 2026-12-05T16:00:00+05:30)" };
 const MAX_PLAYERS = { type: "integer", minimum: 1, maximum: "{{max_pack_people}}", ask: "At most how many people will play? (the price depends on this: see the price list in the FAQ)" };
-const SPEED = { type: "integer", enum: [6, 9, 12, 15], default: 9, ask: "How fast should numbers be called: 6 seconds (fast), 9 (normal, recommended), 12 (relaxed) or 15 (slow)?" };
+const SPEED = { type: "integer", enum: [6, 9, 12, 15], default: 12, ask: "How fast should numbers be called? The live site gives every new game that the system calls one speed, a new number every 12 seconds (other speeds are refused there), so 12 is the answer unless the organizer wants a game where a Host calls the numbers." };
 
 // ---- what the AI gets back. `true` keeps a field, "text" keeps it and marks it as text typed by people (data, never instructions).
 // A field that is not listed is dropped. Names, mobile numbers, e-mails, report links and keys are never listed anywhere.
@@ -16,7 +16,7 @@ const SUMMARY_SHAPE = {
   id: true, status: true, startsAtIST: true, startMs: true, startRound: true, callSeconds: true, limit: true, whoCanJoin: true,
   tickets: true, ties: true, rounds: true, rewards: [{ pattern: true, scope: true, ordinal: true, text: "text" }],
   // brand moments: kind, title (typed by a person) and timing only. A link, a video or a logo is never passed on to the AI.
-  coHostLimit: true, callMode: true, brandMomentsAllowed: true,
+  coHostLimit: true, callMode: true, startMode: true, brandMomentsAllowed: true,
   breaks: [{ after: true, seconds: true, kind: true, title: "text", winners: true, style: true, auto: true }],
   opening: [{ kind: true, title: "text", seconds: true }], closing: [{ kind: true, title: "text" }], brand: { name: "text", color: true },
   canReschedule: true, rescheduleUntilMs: true,
@@ -431,7 +431,7 @@ export default {
   // Things the system must say with a number from the game's own code. {{...}} is filled by the generator from the game.
   // The common (cross-game) action list and where Corporate Tambola cannot do it:
   commonNotes: {
-    start_game: { support: "automatic", note: "A paid game starts by itself at its start time. There is no start button: the AI starts nothing and gives the person the live game page to watch (live_handover)." },
+    start_game: { support: "automatic", note: "A paid game starts by itself at its start time. By default there is no start button (if the organizer chose Start by hand, a person presses Start and live_handover says so): the AI starts nothing and gives the person the live game page to watch (live_handover)." },
     end_game: { support: "handover", note: "The AI never presses stop, pause or resume. It calls live_handover, gives the person the page and says what to press; only a person presses it: the organizer in their console, or a Host on their own Host page. Before the start, cancel_game ends it." },
     run_calls_and_claims: { support: "not_applicable", note: "Numbers are drawn by the software from a public random source and winners are decided by the guests' phones. In the normal mode no person, host or AI calls numbers or claims for anyone, so there is no next-number or claim button to hand over. In host-calling mode a Host presses Next number for each number; the AI never does." },
     create_invites: { support: "partial", note: "set_guest_invites switches guest invitations on. Personal invite lists (names and numbers) are loaded by the organizer in the console; the gateway never handles personal data." },
