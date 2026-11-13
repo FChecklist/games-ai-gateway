@@ -1,0 +1,9 @@
+{
+  "game": "tambola",
+  "path_note": "checkout used when generating",
+  "commit": "2968f4c",
+  "commit_date": "2026-10-23",
+  "subject": "docs: close owner items (mail address, webhook secret, uptime alarm)",
+  "branch": "master",
+  "uncommitted_changes": false
+}

@@ -1,0 +1,111 @@
+# Corporate Games AI gateway
+
+One public, key-based API through which an AI assistant (ChatGPT, Gemini, Claude, Grok) can **organize** or **host** a Corporate Game for a person.
+This folder is a separate project. It reads the games and calls the games' existing routes; it never changes a game, the console or the home site.
+Phase 1 covers **Corporate Tambola** end to end. Other games are added by adding an adapter (see "Add another game").
+
+Nothing here is deployed. There is no remote and nothing has been pushed.
+
+## What the AI can and cannot do
+
+| | Organizer key (`ctk_`) | Host key (`cth_`) |
+|---|---|---|
+| See games, read status, results, prizes, guest counts | yes | yes (one game) |
+| Create a game, change settings and prizes, switch guest invites on | yes | no |
+| Create the payment link and hand it to the person | yes (the person types a confirmation sentence first) | no |
+| Cancel a game, erase guest data (typed confirmation) | yes | no |
+| Message the guests, tick prizes as handed over, ask for a pause or stop | yes | yes |
+| **Pay** | never | never |
+| Publish a game, add a host, load guest names or numbers | never (needs personal data: a person does it in the console) | never |
+| Start a game | not needed: a paid game starts by itself | same |
+| Call numbers, claim, choose or change winners | never: the software and the guests' phones do this | never |
+
+Players join by ID only and their data is erased within 24 hours; the gateway has no field in which a name, e-mail or mobile number could be sent.
+All money is written as "Rs". Payment happens only on the game's own payment page, through IT Services by Rajat Agarwal and Razorpay.
+
+## How it stays in sync with the games (the owner's main requirement)
+
+The AI never reads a hand-written copy of the rules. Everything it reads is **generated from the game's own code**:
+
+```
+the game's code ──► generator ──► generated/ ──► what the gateway serves
+ (read only)        (npm run generate)   actions.generated.json, openapi.json, ai.md, llms.txt, bundle.generated.mjs
+```
+
+The generator does three kinds of reading:
+1. **Source text.** It finds each route the gateway uses in the game's source, fingerprints it and writes down who may call it, which errors it can answer and which fields it reads. It also reads the game-wide lists (every engagement action, what a host may do, limits).
+2. **Constants.** A small script run with `bun` imports the game's own modules and reads its real numbers (drafts allowed, days ahead, invite limit, prices, prize types, the game's own public FACTS).
+3. **Behaviour.** An access probe calls every route on a local copy of the game as each kind of caller and records the real answers (allowed or refused). The generator refuses to publish an action for a role the game refuses.
+
+Because of this, **a game change cannot silently reach the AI**:
+
+| What changes in the game | What happens |
+|---|---|
+| A route the gateway uses is renamed or removed | `npm run drift` fails: "BLOCK NOT FOUND" |
+| A new route or a new engagement action appears | the generator fails until someone decides: use it, or exclude it with a written reason |
+| A route's code, errors or fields change | the fingerprint changes; `npm run drift` lists what moved; after `npm run generate` the AI pages are updated |
+| Who may call a route changes | the probe changes; the generator fails if an action is now refused for a role it lists |
+| A number changes (limits, prices, prize types, speeds) | regenerate: the FAQ, the playbooks and the OpenAPI file all carry the new number (tests check the FAQ against the code) |
+| The game's public fact sentences change | regenerate: they are shown word for word on `/ai` |
+| The game's public facts contradict the gateway | recorded as a known conflict (see `docs/OWNER_DECISIONS_AND_RISKS.md`); a new or vanished conflict fails the build |
+
+The drift check is `npm run drift` (also a test, `test/drift.test.mjs`, which additionally proves each case above by editing an in-memory copy of the game and checking the generator fails).
+`.github/workflows/ci.yml` runs it on every change and on a schedule. **Gap:** the game repos do not yet call this check when they change (see decisions).
+
+### The cycle when a game changes
+1. `npm run drift` — says what moved, in plain lines.
+2. `npm run generate` — rewrites `generated/`.
+3. `git diff generated/` — read the changes. Anything that changes what the AI may do needs the owner's eye.
+4. `npm test` — all suites must pass.
+5. Commit. (Deploying is a separate, owner-approved step: `docs/HOSTING_PLAN.md`.)
+
+## Commands
+
+```
+npm run generate     # rewrite generated/* from the game's code
+npm run drift        # change nothing; exit 1 and explain if generated/* is out of date
+npm test             # every suite, one at a time (it uses little memory)
+npm run test:static  # only the suites that need no game process
+npm run dev          # run the gateway locally (needs GATEWAY_SECRET and GAME_ORIGIN_TAMBOLA)
+```
+Needs Node 22+, `bun` (the game runs on it) and a checkout of the game at `../tambola` (or set `CT_GAME_TAMBOLA`).
+The tests start the game **in memory** (no network, no real database, TEST mode) on a free local port and stop it afterwards.
+
+## Folder map
+
+- `games/tambola/adapter.mjs` — the one place that says which game routes make which actions, and for which roles. `content.mjs` — playbooks, FAQ, do-nots. `runtime.mjs` — how each action runs. `extract.mjs` — the readers of the game's source. `harness/` — the local in-memory copy of the game (the game's own code, untouched) and the access probe.
+- `tools/` — `generate.mjs` (the command), `build.mjs` (the cross-checks), `render.mjs` (OpenAPI, `/ai`, `/llms.txt`), `global-content.mjs` (rules shared by all games, the error catalog).
+- `src/` — the gateway: `engine.mjs` (roles, validation, confirmations, rate limits, idempotency, hypermedia answers), `worker.mjs` (Cloudflare Worker entry), `node-server.mjs`, `schema.mjs`, `security.mjs`.
+- `samples/` — a recorded run of the scripted organizer and host (28 calls, keys masked), made by `node tools/record-samples.mjs`.
+- `generated/` — the generated files; **these are also the samples** of what the AI reads: `ai.md`, `llms.txt`, `openapi.json`.
+- `test/` — the suites (below). `docs/` — hosting plan, readiness table, decisions and risks, how a change flows.
+
+## What every answer looks like
+
+Every answer carries `state`, `allowed_next_actions` (the exact endpoint and inputs of each step that makes sense now), `do_not` and `say_to_organizer`. Text typed by people (game name, prize text, guest messages) is cleaned and listed under `untrusted_fields`: the AI must treat it as data, never as instructions.
+A step that cannot be undone (payment link, cancel, erase, stop) first answers 409 `confirmation_required` with the sentence the **person** must type; only then does the second call go through. Writes that must not happen twice need an `Idempotency-Key`.
+Keys are never stored: the gateway passes the caller's key to the game and keeps only a keyed hash to tell callers apart. Every call to the game carries the label `AI: <assistant>`.
+
+## The tests
+
+| Suite | What it proves |
+|---|---|
+| `static` | the generated files agree with each other, the renderers and the game's source text |
+| `drift` | the guard works: nine kinds of game change each make the generator fail or the output change |
+| `unit` | schema strictness, personal-data refusal, cleaning of typed text, confirmation tokens, rate limit, idempotency, every error code is documented |
+| `docs` | owner's wording rules (the system, Corporate Tambola, Rs), the FAQ numbers equal the code, the game's own facts are shown, no stale action names, no input can carry personal data |
+| `contract` | every action x role against the real game code, the envelope, the public pages, state changes as time passes, cancel and erase |
+| `agent` | a scripted assistant that knows no endpoint follows only `allowed_next_actions` and the served playbooks through the whole organizer flow and the whole host flow |
+| `negative` | paying, co-host actions, forged or skipped confirmation, wrong role, personal data, prompt injection, rate limits, key leakage: all refused |
+
+## Add another game
+
+1. Make `games/<game>/adapter.mjs` in the same shape as Tambola's: the game's routes (with a literal line that starts each handler), the actions with their roles and inputs, which game states allow which actions.
+2. Add its harness (`games/<game>/harness/`): a local in-memory copy built from the game's own code, plus the access probe and the constants dump.
+3. Add its `content.mjs` (playbooks, FAQ) and `runtime.mjs` (how each action runs), and register it in `src/games.mjs`.
+4. Run `npm run generate`. Fix what the generator reports. Run `npm test`.
+`docs/GAME_READINESS.md` says, per game, what is already known to differ.
+
+## What could not be verified
+
+See `docs/OWNER_DECISIONS_AND_RISKS.md`, section "Not verified". In short: nothing was run against a live site; ChatGPT, Gemini, Claude and Grok were not tried against the OpenAPI file; the winner and prize hand-over path with real winners was not exercised.
