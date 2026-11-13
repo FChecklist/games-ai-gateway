@@ -23,7 +23,7 @@ Tests that fail if any AI-callable path presses a live action or pays: `test/han
 | Extra settings the game accepts (who can join, breaks, opening and closing moments, brand strip, Co-host limit, host-calling mode) | yes (host-calling needs a typed sentence; links, videos and logos are never set by the AI) | no |
 | Reopen a cancelled game, list key ids, ask for a fresh AI key to be e-mailed to the organizer | yes (reopen and the fresh key need a typed sentence; a key itself is never shown) | no |
 | Read the gateway's activity log of the AI's own calls | yes (time, action, game id, role and result only; kept in memory, lost on restart) | no |
-| List the organizer's games | yes | yes (names and ids only, no drafts) |
+| List the organizer's games | yes | yes (ids, start time, size and timing settings only; no names, no drafts) |
 | See games, read status, results, prizes, guest counts | yes | yes (one game) |
 | Create a game, change settings and prizes, switch guest invites on | yes | no |
 | Create the payment link and hand it to the person | yes (the person types a confirmation sentence first) | no |
@@ -35,7 +35,7 @@ Tests that fail if any AI-callable path presses a live action or pays: `test/han
 | Start a game | not needed: a paid game starts by itself (no start button; the AI hands over the live game page to watch) | same |
 | Call numbers, claim, choose or change winners | never: the software and the guests' phones do this; there is no button, and the AI says so and gives the live game page to watch | never |
 
-Players join by ID only and their data is erased within 24 hours; the gateway has no field in which a name, e-mail or mobile number could be sent.
+ID-only joining is the owner's goal but the game does not support it today (guests join with a mobile number, see D8), so the AI never joins anyone; player data is erased within 24 hours of the end, and the gateway has no field in which a name, e-mail or mobile number could be sent.
 All money is written as "Rs". Payment happens only on the game's own payment page, through IT Services by Rajat Agarwal and Razorpay.
 
 ## How it stays in sync with the games (the owner's main requirement)
