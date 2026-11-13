@@ -226,7 +226,7 @@ export default {
       calls: ["summary"],
       inputs: { properties: { game_id: GAME_ID, payment_link_url: { type: "string", format: "uri", pattern: "^https://[^/\\s]+/paylink\\.html\\?t=[0-9a-f]{48}$", ask: "Paste the payment link made in the earlier step." } }, required: ["game_id", "payment_link_url"] },
       example: { game_id: "{{game_id}}", payment_link_url: "{{payment_link_url}}" },
-      output: { message_to_copy: "text", delivery: true },
+      output: { message_to_copy: true, delivery: true },
     },
     {
       id: "payment_status", title: "Has the game been paid?", common: "payment_status", kind: "read", roles: ["organizer"],
@@ -285,7 +285,7 @@ export default {
     },
     {
       id: "live_handover", title: "Hand a live step to the person (the AI presses nothing)", common: "end_or_delete_game", kind: "read", roles: ["organizer", "host"],
-      summary: "AI hand-over rule. Live steps (start the game, pause, resume, stop, next number, draw now, approve or decide a claim) are never pressed by the AI and nothing is filed in the game. This gives you the game's own page address and the one sentence to say: what the person must press and when. For a game run by the clock (Corporate Tambola) there is no button for start, numbers or claims: it says so and gives the live game page to watch.",
+      summary: "AI hand-over rule. Live steps (start the game, pause, resume, stop, next number, draw now, approve or decide a claim) are never pressed by the AI and nothing is filed in the game. This gives you the game's own page address and the one sentence to say: what the person must press and when. For a game run by the clock (Corporate Tambola in its normal mode) there is no button for start, numbers or claims: it says so and gives the live game page to watch. If the game is in host-calling mode, a Host presses Next number for every number: it hands that over. A game of more than the game's pause limit has no pause, resume or stop at all: it says so.",
       calls: ["summary"],
       inputs: { properties: { game_id: GAME_ID, step: { type: "string", enum: ["start", "pause", "resume", "stop", "next_number", "draw_now", "decide_claim"], ask: "Which live step is it: start, pause, resume, stop, next number, draw now or a claim?" } }, required: ["game_id", "step"] },
       example: { game_id: "{{game_id}}", step: "pause" },
@@ -427,7 +427,7 @@ export default {
   commonNotes: {
     start_game: { support: "automatic", note: "A paid game starts by itself at its start time. There is no start button: the AI starts nothing and gives the person the live game page to watch (live_handover)." },
     end_game: { support: "handover", note: "The AI never presses stop, pause or resume. It calls live_handover, gives the organizer the console page and says what to press; only the organizer presses it. Before the start, cancel_game ends it." },
-    run_calls_and_claims: { support: "not_applicable", note: "Numbers are drawn by the software from a public random source and winners are decided by the guests' phones. No person, host or AI calls numbers or claims for anyone, so there is no next-number or claim button to hand over." },
+    run_calls_and_claims: { support: "not_applicable", note: "Numbers are drawn by the software from a public random source and winners are decided by the guests' phones. In the normal mode no person, host or AI calls numbers or claims for anyone, so there is no next-number or claim button to hand over. In host-calling mode a Host presses Next number for each number; the AI never does." },
     create_invites: { support: "partial", note: "set_guest_invites switches guest invitations on. Personal invite lists (names and numbers) are loaded by the organizer in the console; the gateway never handles personal data." },
     publish: { support: "human_only", note: "Publishing needs the organizer's own e-mail, mobile number and tick-boxes. The payment link publishes and starts the paid game, so the AI does not need to publish." },
     pay: { support: "forbidden", note: "The AI never pays. A person pays on the payment page through Razorpay (IT Services by Rajat Agarwal)." },

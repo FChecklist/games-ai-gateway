@@ -51,7 +51,7 @@
       "code": "unsupported_key_kind",
       "status": 403,
       "meaning": "A key of another kind (for example a Co-host or a game AI link key) was sent.",
-      "todo": "Only the organizer key and the host key work. Ask for one of them."
+      "todo": "Only the organizer key, the game's limited AI work key (cta_) and the host key work. Ask for one of them."
     },
     {
       "code": "role_not_allowed",
@@ -2228,7 +2228,7 @@
             "payment_link_url": "{{payment_link_url}}"
           },
           "output": {
-            "message_to_copy": "text",
+            "message_to_copy": true,
             "delivery": true
           },
           "idempotency": "none",
@@ -2752,7 +2752,7 @@
             "organizer",
             "host"
           ],
-          "summary": "AI hand-over rule. Live steps (start the game, pause, resume, stop, next number, draw now, approve or decide a claim) are never pressed by the AI and nothing is filed in the game. This gives you the game's own page address and the one sentence to say: what the person must press and when. For a game run by the clock (Corporate Tambola) there is no button for start, numbers or claims: it says so and gives the live game page to watch.",
+          "summary": "AI hand-over rule. Live steps (start the game, pause, resume, stop, next number, draw now, approve or decide a claim) are never pressed by the AI and nothing is filed in the game. This gives you the game's own page address and the one sentence to say: what the person must press and when. For a game run by the clock (Corporate Tambola in its normal mode) there is no button for start, numbers or claims: it says so and gives the live game page to watch. If the game is in host-calling mode, a Host presses Next number for every number: it hands that over. A game of more than the game's pause limit has no pause, resume or stop at all: it says so.",
           "calls": [
             "summary"
           ],
@@ -4040,7 +4040,7 @@
         {
           "common": "run_calls_and_claims",
           "support": "not_applicable",
-          "note": "Numbers are drawn by the software from a public random source and winners are decided by the guests' phones. No person, host or AI calls numbers or claims for anyone, so there is no next-number or claim button to hand over.",
+          "note": "Numbers are drawn by the software from a public random source and winners are decided by the guests' phones. In the normal mode no person, host or AI calls numbers or claims for anyone, so there is no next-number or claim button to hand over. In host-calling mode a Host presses Next number for each number; the AI never does.",
           "actions": []
         },
         {
@@ -4300,6 +4300,7 @@
           "free_cap": 100,
           "grace_rounds": 40,
           "cohost_limit_default": 100,
+          "pause_max_participants": 2000,
           "gst_on": false,
           "payer_roles": {
             "master": "organizer",
@@ -5375,7 +5376,7 @@
               "ask": [
                 "Which live step is it: start, pause, resume, stop, next number, draw now or a claim?"
               ],
-              "say": "Numbers come from a public random source and winners from the guests' phones. There is no next-number button and no claim to approve. Call live_handover with step next_number and give the live game page to watch.",
+              "say": "Numbers come from a public random source and winners from the guests' phones. In the normal mode there is no next-number button and no claim to approve. Call live_handover with step next_number: it gives the live game page to watch, or, if the game is in host-calling mode, tells the person that a Host presses Next number.",
               "expect": "hand_over.clock_run = true and a watch_url.",
               "on_error": [],
               "do_not": []
@@ -6082,7 +6083,7 @@
         },
         {
           "q": "What is the AI hand-over rule?",
-          "a": "Before the game starts the AI does all the work for the organizer or host, except payment. Live steps (start, pause, resume, stop, next number, draw now, approving or deciding a claim) are never pressed by the AI: it gives the person the game's own page address and says in one sentence what to press and when. Corporate Tambola runs by the clock, so there is no start, next-number or claim button: the AI says so and gives the live game page to watch. The AI never pays: a person pays on the game's own payment page. Publishing consent and confirming a new Host's e-mail and mobile are human steps.",
+          "a": "Before the game starts the AI does all the work for the organizer or host, except payment. Live steps (start, pause, resume, stop, next number, draw now, approving or deciding a claim) are never pressed by the AI: it gives the person the game's own page address and says in one sentence what to press and when. Corporate Tambola in its normal mode runs by the clock, so there is no start, next-number or claim button: the AI says so and gives the live game page to watch. In host-calling mode a Host presses Next number for every number, and the AI hands that over. A game above the game's pause limit has no pause, resume or stop at all. The AI never pays: a person pays on the game's own payment page. Publishing consent and confirming a new Host's e-mail and mobile are human steps.",
           "from": "owner rule"
         },
         {
@@ -6177,7 +6178,7 @@
         },
         {
           "q": "What is not supported yet?",
-          "a": "Numbers are drawn by the software from a public random source and winners are decided by the guests' phones. No person, host or AI calls numbers or claims for anyone, so there is no next-number or claim button to hand over. set_guest_invites switches guest invitations on. Personal invite lists (names and numbers) are loaded by the organizer in the console; the gateway never handles personal data. Publishing needs the organizer's own e-mail, mobile number and tick-boxes. The payment link publishes and starts the paid game, so the AI does not need to publish. The AI never pays. A person pays on the payment page through Razorpay (IT Services by Rajat Agarwal). Adding a Host needs the Host's e-mail or mobile number. The organizer does it in the console (up to 5 Hosts) and gives the Host key to the Host. Guests join with their mobile number today. Joining by employee, associate, vendor or member id is not supported by the game.",
+          "a": "Numbers are drawn by the software from a public random source and winners are decided by the guests' phones. In the normal mode no person, host or AI calls numbers or claims for anyone, so there is no next-number or claim button to hand over. In host-calling mode a Host presses Next number for each number; the AI never does. set_guest_invites switches guest invitations on. Personal invite lists (names and numbers) are loaded by the organizer in the console; the gateway never handles personal data. Publishing needs the organizer's own e-mail, mobile number and tick-boxes. The payment link publishes and starts the paid game, so the AI does not need to publish. The AI never pays. A person pays on the payment page through Razorpay (IT Services by Rajat Agarwal). Adding a Host needs the Host's e-mail or mobile number. The organizer does it in the console (up to 5 Hosts) and gives the Host key to the Host. Guests join with their mobile number today. Joining by employee, associate, vendor or member id is not supported by the game.",
           "from": "registry"
         },
         {
@@ -6187,7 +6188,7 @@
         },
         {
           "q": "What if I get an error?",
-          "a": "Every answer says what happened and what to do next. missing_key: Ask the organizer for their organizer key (ctk_) or AI work key (cta_), or the host for their host key (cth_), and send it as 'Authorization: Bearer <key>'. key_not_accepted: Ask for the key again from the console. Do not guess keys. unsupported_key_kind: Only the organizer key and the host key work. Ask for one of them. role_not_allowed: Tell the organizer. Ask for the organizer key or ask the organizer to do the step. unknown_action: Use only the actions in allowed_next_actions. unknown_game: Open /api/ai/v1 for the list of games. not_found: Start at /ai. method_not_allowed: Use POST for actions that change something. invalid_input: Read details.problems: each says the field, what is wrong and the question to ask the person. personal_data_refused: Remove it. Tell the organizer that personal data is entered only in the console. body_too_large: Send a shorter request. idempotency_key_required: Repeat with the Idempotency-Key header (the answer suggests one). idempotency_conflict: Use a new key for a new request. confirmation_required: Ask the organizer. If they agree, ask them to type the exact sentence in details.confirm_phrase, then repeat the call with confirm.phrase and confirm.token. confirmation_invalid: Call the step again without 'confirm' to get a new one. wrong_state: Read the game with game_status and follow allowed_next_actions. rate_limited: Wait retry_after_s seconds, then continue. start_time_not_allowed: Ask for another date and time. game_id_taken: Call again without game_id. console_only_content: Do not replace the list. Tell the organizer to change that part in their console. game_not_found: Call list_games and use an id from the answer. game_refused: Tell the organizer the message and fix the input if it names a wrong value. game_refused_permission: Do not retry. Tell the organizer. game_busy: Wait a minute and try once more. game_unreachable: Try again in a minute. Nothing was changed unless the answer says so. not_supported: Tell the organizer it is not available yet. internal_error: Try again; if it repeats, tell the organizer.",
+          "a": "Every answer says what happened and what to do next. missing_key: Ask the organizer for their organizer key (ctk_) or AI work key (cta_), or the host for their host key (cth_), and send it as 'Authorization: Bearer <key>'. key_not_accepted: Ask for the key again from the console. Do not guess keys. unsupported_key_kind: Only the organizer key, the game's limited AI work key (cta_) and the host key work. Ask for one of them. role_not_allowed: Tell the organizer. Ask for the organizer key or ask the organizer to do the step. unknown_action: Use only the actions in allowed_next_actions. unknown_game: Open /api/ai/v1 for the list of games. not_found: Start at /ai. method_not_allowed: Use POST for actions that change something. invalid_input: Read details.problems: each says the field, what is wrong and the question to ask the person. personal_data_refused: Remove it. Tell the organizer that personal data is entered only in the console. body_too_large: Send a shorter request. idempotency_key_required: Repeat with the Idempotency-Key header (the answer suggests one). idempotency_conflict: Use a new key for a new request. confirmation_required: Ask the organizer. If they agree, ask them to type the exact sentence in details.confirm_phrase, then repeat the call with confirm.phrase and confirm.token. confirmation_invalid: Call the step again without 'confirm' to get a new one. wrong_state: Read the game with game_status and follow allowed_next_actions. rate_limited: Wait retry_after_s seconds, then continue. start_time_not_allowed: Ask for another date and time. game_id_taken: Call again without game_id. console_only_content: Do not replace the list. Tell the organizer to change that part in their console. game_not_found: Call list_games and use an id from the answer. game_refused: Tell the organizer the message and fix the input if it names a wrong value. game_refused_permission: Do not retry. Tell the organizer. game_busy: Wait a minute and try once more. game_unreachable: Try again in a minute. Nothing was changed unless the answer says so. not_supported: Tell the organizer it is not available yet. internal_error: Try again; if it repeats, tell the organizer.",
           "from": "registry"
         }
       ],
@@ -6602,8 +6603,8 @@
               {
                 "to": "running",
                 "by": "human",
-                "via": "human: the organizer presses pause or resume in their own console",
-                "note": "A live action: only the organizer's browser can sign it."
+                "via": "human: a person presses pause or resume in their own console or Host page",
+                "note": "A live action: only a signed browser can do it (the organizer's console or a Host's own Host page). A game above the game's pause limit has no pause."
               },
               {
                 "to": "ended",
@@ -7103,7 +7104,7 @@
             ],
             "step": "Numbers are called by the software from a public random source",
             "status": "AUTOMATIC",
-            "why": "No person, Host or AI calls numbers: there is no next-number button. The AI says so and gives the live game page to watch (live_handover).",
+            "why": "In the normal mode no person, Host or AI calls numbers: there is no next-number button. The AI says so and gives the live game page to watch (live_handover). In host-calling mode a Host presses Next number for every number and the AI hands that over.",
             "routes": []
           },
           {
@@ -8170,9 +8171,9 @@
             "roles": [
               "human"
             ],
-            "step": "The organizer presses it in their own console",
+            "step": "A person presses it in their own console or Host page",
             "status": "HUMAN",
-            "why": "A live action: only the organizer's browser can sign it.",
+            "why": "A live action: only a signed browser can do it: the organizer's console or a Host's own Host page.",
             "decision": "D4",
             "routes": []
           },

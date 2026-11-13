@@ -140,7 +140,7 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
       if (r.status >= 200 && r.status < 300) return r;
       throw mapGameError(r);
     };
-    return { call, must, refuse, role: ctx.role, keyKind: ctx.keyKind, now: () => ctx.serverNow ?? clock() };
+    return { call, must, refuse, role: ctx.role, keyKind: ctx.keyKind, now: () => ctx.serverNow ?? clock(), rules: reg.games[gameId]?.game_rules?.constants ?? {} };
   }
 
   function mapGameError(r) {

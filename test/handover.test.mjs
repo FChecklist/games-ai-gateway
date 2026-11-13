@@ -41,13 +41,13 @@ test("HAND-OVER: every live step, for the organizer, the Host and the limited AI
         assert.equal(x.step, step); assert.equal(x.ai_presses, false, "the AI presses nothing");
         const sentence = who === "host" ? r.json.say_to_host : r.json.say_to_organizer;
         assert.ok(sentence && sentence.length > 40, "one plain sentence is returned for the person");
-        assert.equal(r.json.say_to_organizer, sentence.length ? r.json.say_to_organizer : "");
+        assert.equal(r.json.say_to_organizer, sentence, "the Host and the organizer fields carry the same sentence");
         if (CLOCK_RUN.has(step)) {
           assert.equal(x.clock_run, true); assert.equal(x.press, null, `${step}: there is no button, and none is invented`); assert.equal(x.handover_url, null);
           assert.equal(x.watch_url, links.bigScreen, "the live game page is given to watch"); assert.ok(sentence.includes(links.bigScreen));
         } else {
           assert.equal(x.clock_run, false); assert.equal(x.handover_url, links.console, "the game's own console page"); assert.ok(x.press.startsWith(step)); assert.ok(sentence.includes(links.console) && sentence.includes(`press ${x.press}`));
-          if (who === "host") assert.match(sentence, /^Tell the Host: only the organizer can do this/);
+          if (who === "host") assert.match(sentence, /^Tell the Host: press it on your own Host page/);
         }
         // what reached the game: reads only (the summary), never a write, never a live or payment route
         const sent = spy.slice(before);
@@ -86,10 +86,13 @@ test("NO LIVE ACTION, NO PAYMENT: across every call this suite made (and a sweep
   await H.h("clock", { advanceMs: 3 * HOUR + 10 * 60_000 });
   const reg = (await G.call("GET", `${API}/tambola/actions`, { key: acct.orgKey })).json.actions;
   const before = spy.length;
+  const cr = await read(acct.orgKey, "list_game_control_requests", { game_id: gameId });
+  assert.equal(cr.status, 200, cr.text); assert.deepEqual(cr.json.result.requests, [], "the AI filed no pause, resume or stop request");
+  assert.ok(spy.slice(before).some((c) => c.method === "GET" && /control\/request$/.test(c.path)), "the one control route the gateway reads, it only reads");
   // every action, as organizer, Host and limited key, with plausible inputs (some will be refused: that is fine, refused calls must not reach the game either)
   for (const key of [acct.orgKey, acct.hostKey, acct.aiKey]) for (const a of reg) {
     const input = { game_id: gameId, step: "pause", text: "Hello everyone", round: 1, house: "early5", place: 1, ticket: 1, given: true, team_ref: "0123456789", start_at: startAtIn(5 * HOUR), name: "Sweep", max_players: 100, prizes: [{ house: "full", place: 1, text: "Voucher" }], payment_link_url: "https://example.invalid/x" };
-    if (a.kind === "read") await read(key, a.id, { game_id: gameId, step: "pause" });
+    if (a.kind === "read") await read(key, a.id, a.id === "live_handover" ? { game_id: gameId, step: "pause" } : a.inputs.properties?.game_id ? { game_id: gameId } : {});
     else await G.act(key, a.id, Object.fromEntries(Object.entries(input).filter(([k]) => a.inputs.properties?.[k])), { headers: { "idempotency-key": idem() } }); // no `confirm`: a destructive step stops at the typed sentence
   }
   const sent = spy.slice(before);
@@ -98,4 +101,52 @@ test("NO LIVE ACTION, NO PAYMENT: across every call this suite made (and a sweep
   assert.ok(writes.every((c) => /\/(announce|prizegiven|settings|clone)$|^\/api\/z$/.test(c.path)), `unexpected writes: ${JSON.stringify(writes)}`);
   const LIVE = /\/(control|claim|claims|call|draw|start|pause|resume|stop|settle|bogey|checkout|payments|publish|forget|roster|paylink)(\/|$)|\/api\/(checkout|payments|credit|proforma)/;
   assert.deepEqual(sent.filter((c) => LIVE.test(c.path) && !(c.method === "GET" && /control\/request$/.test(c.path))), [], "a live-action, payment or publish route was reached");
+});
+
+test("PAYMENT LINK: the AI can only share the game's own payment page; an address on any other host or path is refused before anything is written", async () => {
+  await H.h("reset");
+  const acct = await makeAccount(H);
+  const d = await G.act(acct.orgKey, "create_game", { name: "Share Me", start_at: startAtIn(3 * HOUR), max_players: 100 }, { headers: { "idempotency-key": idem() } });
+  assert.equal(d.status, 200, d.text);
+  const gid = d.json.game_id, tok = "a".repeat(48);
+  const before = spy.length;
+  for (const bad of [`https://evil.example/paylink.html?t=${tok}`, `${H.origin}/other.html?t=${tok}`]) {
+    const r = await G.act(acct.orgKey, "share_payment_link", { game_id: gid, payment_link_url: bad }, { headers: { "idempotency-key": idem() } });
+    assert.equal(r.json.ok, false, bad); assert.equal(r.json.error.code, "invalid_input", `${bad}: ${r.text.slice(0, 200)}`);
+    assert.ok(!JSON.stringify(r.json).includes("message_to_copy"), "no message carrying that address was made");
+  }
+  assert.ok(!spy.slice(before).some((c) => c.method !== "GET"), "nothing was written");
+  // the game's own link (as create_payment_link returned it) still works
+  const first = await G.act(acct.orgKey, "create_payment_link", { game_id: gid }, { headers: { "idempotency-key": idem() } });
+  assert.equal(first.status, 409);
+  const det = first.json.error.details;
+  const made = await G.act(acct.orgKey, "create_payment_link", { game_id: gid, confirm: { phrase: det.confirm_phrase, token: det.confirmation_token } }, { headers: { "idempotency-key": idem() } });
+  assert.equal(made.status, 200, made.text);
+  const ok = await G.act(acct.orgKey, "share_payment_link", { game_id: gid, payment_link_url: made.json.result.payment_link_url }, { headers: { "idempotency-key": idem() } });
+  assert.equal(ok.status, 200, ok.text); assert.ok(ok.json.result.message_to_copy.includes(made.json.result.payment_link_url), ok.json.result.message_to_copy + " // " + made.json.result.payment_link_url);
+});
+
+test("HAND-OVER reads the game's own settings: host-calling mode hands over the Host's Next number; a game above the pause limit says there is no pause", async () => {
+  await H.h("reset");
+  const acct = await makeAccount(H);
+  const d = await G.act(acct.orgKey, "create_game", { name: "Host Calls", start_at: startAtIn(3 * HOUR), max_players: 100 }, { headers: { "idempotency-key": idem() } });
+  assert.equal(d.status, 200, d.text);
+  const gid = d.json.game_id;
+  const normal = await read(acct.orgKey, "live_handover", { game_id: gid, step: "next_number" });
+  assert.equal(normal.json.result.clock_run, true);
+  const h = { "idempotency-key": idem() };
+  const first = await G.act(acct.orgKey, "change_extra_settings", { game_id: gid, call_mode: "host" }, { headers: h });
+  assert.equal(first.status, 409); const det = first.json.error.details;
+  const set = await G.act(acct.orgKey, "change_extra_settings", { game_id: gid, call_mode: "host", confirm: { phrase: det.confirm_phrase, token: det.confirmation_token } }, { headers: h });
+  assert.equal(set.status, 200, set.text);
+  const next = await read(acct.orgKey, "live_handover", { game_id: gid, step: "next_number" });
+  assert.equal(next.json.result.clock_run, false); assert.equal(next.json.result.press, "next number"); assert.equal(next.json.result.ai_presses, false);
+  assert.match(next.json.say_to_organizer, /host-calling mode/);
+  const hostSay = await read(acct.hostKey, "live_handover", { game_id: gid, step: "next_number" });
+  assert.match(hostSay.json.say_to_host, /you press Next number yourself/);
+  // a large game: the game itself has no pause above its limit
+  const big = await G.act(acct.orgKey, "create_game", { name: "Big One", start_at: startAtIn(3 * HOUR), max_players: 2500 }, { headers: { "idempotency-key": idem() } });
+  assert.equal(big.status, 200, big.text);
+  const p = await read(acct.orgKey, "live_handover", { game_id: big.json.game_id, step: "pause" });
+  assert.equal(p.json.result.press, null, "no pause button is invented for a game this size"); assert.match(p.json.say_to_organizer, /no pause, resume or stop/);
 });

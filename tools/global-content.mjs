@@ -31,7 +31,7 @@ export const doNotGlobal = [
 export const errorCatalog = [
   { code: "missing_key", status: 401, meaning: "No key was sent.", todo: "Ask the organizer for their organizer key (ctk_) or AI work key (cta_), or the host for their host key (cth_), and send it as 'Authorization: Bearer <key>'." },
   { code: "key_not_accepted", status: 401, meaning: "The key is not a valid organizer, AI work or host key, or the game does not know it.", todo: "Ask for the key again from the console. Do not guess keys." },
-  { code: "unsupported_key_kind", status: 403, meaning: "A key of another kind (for example a Co-host or a game AI link key) was sent.", todo: "Only the organizer key and the host key work. Ask for one of them." },
+  { code: "unsupported_key_kind", status: 403, meaning: "A key of another kind (for example a Co-host or a game AI link key) was sent.", todo: "Only the organizer key, the game's limited AI work key (cta_) and the host key work. Ask for one of them." },
   { code: "role_not_allowed", status: 403, meaning: "This role cannot do this action (for example a host creating a game).", todo: "Tell the organizer. Ask for the organizer key or ask the organizer to do the step." },
   { code: "unknown_action", status: 404, meaning: "No such action.", todo: "Use only the actions in allowed_next_actions." },
   { code: "unknown_game", status: 404, meaning: "No such game connected to the gateway.", todo: "Open /api/ai/v1 for the list of games." },

@@ -16,10 +16,10 @@ const read = (f) => fs.readFileSync(new URL(`../generated/${f}`, import.meta.url
 
 // The only game routes the gateway may WRITE to (POST, PATCH...). Everything else it calls is a read.
 // A new write route in an adapter must be added here on purpose, with the owner's rule in mind.
-const WRITE_ROUTES_ALLOWED = {
-  create: "make a free draft", settings: "settings before the start", paylink_create: "the game's own payment link (typed confirmation)", cancel: "cancel (typed confirmation)",
-  prizegiven: "tick a prize as handed over", announce: "a short message", erase: "erase guest data (typed confirmation)", clone: "a new draft", team_retire: "retire a team key (typed confirmation)",
-  reopen: "reopen a cancelled paid game (typed confirmation)", ai_fresh: "e-mail a fresh limited AI key to the organizer (typed confirmation)",
+// Pairs of (action, route): another action may NOT quietly start calling a write route that was approved for a different action.
+const WRITE_PAIRS_ALLOWED = {
+  create_game: ["create"], change_settings: ["settings"], set_guest_invites: ["settings"], change_extra_settings: ["settings"], create_payment_link: ["paylink_create"], cancel_game: ["cancel"],
+  mark_prize_given: ["prizegiven"], announce: ["announce"], erase_guest_data: ["erase"], clone_game: ["clone"], retire_team_member: ["team_retire"], reopen_game: ["reopen"], request_fresh_ai_key: ["ai_fresh"],
 };
 const LIVE_PATH = /\/(control|claim|claims|call|draw|start|pause|resume|stop|end|settle|bogey|won|over|vote|next)(\/|$|\?)/;
 const PAY_PATH = /\/api\/(checkout|payments|credit|proforma)|pay-with-credit|\/pay(\/|$)|\/publish$|\/forget$/;
@@ -51,12 +51,11 @@ test("NO LIVE ACTION: no AI-callable action presses start, pause, resume, stop, 
     for (const c of a.calls) {
       const r = g.routes[c];
       if (r.method === "GET") continue;
-      assert.ok(c in WRITE_ROUTES_ALLOWED, `${a.id} writes to ${c} (${r.method} ${r.path}), which is not an approved write route`);
+      assert.ok(WRITE_PAIRS_ALLOWED[a.id]?.includes(c), `${a.id} writes to ${c} (${r.method} ${r.path}), which is not an approved (action, route) pair`);
       assert.ok(!LIVE_PATH.test(r.path.replace("{game_id}", "X")), `${a.id}: ${r.path} looks like a live action`);
     }
   }
-  const writes = new Set(g.actions.flatMap((a) => a.calls).filter((c) => g.routes[c].method !== "GET"));
-  for (const c of writes) assert.ok(WRITE_ROUTES_ALLOWED[c], c);
+  for (const [id, routes] of Object.entries(WRITE_PAIRS_ALLOWED)) { const a = g.actions.find((x) => x.id === id); assert.ok(a, id); for (const c of routes) assert.ok(a.calls.includes(c), `${id} should call ${c}`); }
 });
 
 test("NO PAYMENT: no action calls a payment, checkout, credit or publish route; the payment link needs a typed sentence; nothing is named pay", () => {
@@ -100,6 +99,21 @@ test("LIFECYCLES: every live step of the playbooks and the state machine is a ha
   assert.ok(lc.matrix.find((r) => r.id === "G27").status === "NOT_APPLICABLE" || lc.matrix.find((r) => r.id === "G27").status === "AUTOMATIC", "a claim is decided by the guests' phones, not approved by anyone");
 });
 
+test("handOver (pure): it never invents a button and never denies one: host-calling mode hands over the Host's Next number; a game above the pause limit has no pause", () => {
+  const urls = { consoleUrl: "https://game.example/zc.html?e=ABC", watchUrl: "https://game.example/big.html?e=ABC" };
+  const host = handOver("next_number", { role: "organizer", ...urls, callMode: "host" });
+  assert.equal(host.result.ai_presses, false); assert.equal(host.result.clock_run, false); assert.equal(host.result.press, "next number"); assert.match(host.say, /host-calling mode/); assert.ok(!/There is no next-number button/.test(host.say), host.say);
+  assert.match(handOver("next_number", { role: "host", ...urls, callMode: "host" }).say, /^Tell the Host: this game is in host-calling mode, so you press Next number yourself/);
+  assert.match(handOver("start", { ...urls, callMode: "host" }).say, /Host presses Next number for every number/, "start is still by the clock, but the text does not hide the Host's button");
+  for (const step of ["pause", "resume", "stop"]) {
+    const big = handOver(step, { ...urls, limit: 2500, pauseMax: 2000 });
+    assert.equal(big.result.press, null, "no pause button exists for a game this size"); assert.equal(big.result.handover_url, null); assert.match(big.say, /no pause, resume or stop/); assert.ok(!/press (pause|resume|stop)/.test(big.say));
+    const small = handOver(step, { ...urls, limit: 2000, pauseMax: 2000 }); assert.ok(small.result.press.startsWith(step), "exactly at the limit the game still has them");
+    const unknown = handOver(step, { ...urls, limit: NaN, pauseMax: NaN }); assert.ok(unknown.result.press.startsWith(step), "an unknown size does not remove a button");
+  }
+  assert.ok(reg.games.tambola.game_rules.constants.pause_max_participants >= 1000, "the pause limit comes from the game's own code, not from a number typed here");
+});
+
 test("CONFLICTS: the game's public fact 'cannot pause or stop' no longer conflicts with the gateway, because the AI neither pauses nor stops", () => {
   const phrases = (g.fact_conflicts ?? []).map((c) => c.phrase);
   assert.ok(!phrases.includes("pause or stop the game"), JSON.stringify(phrases));
@@ -118,7 +132,7 @@ test("handOver (pure): clock-run steps have no button, no address to press and a
     const o = handOver(step, { role: "organizer", ...urls }), hs = handOver(step, { role: "host", ...urls });
     assert.equal(o.result.ai_presses, false); assert.equal(o.result.clock_run, false); assert.equal(o.result.handover_url, urls.consoleUrl); assert.ok(o.result.press.startsWith(step));
     assert.ok(o.say.includes(urls.consoleUrl) && o.say.includes(`press ${o.result.press}`) && /files nothing/.test(o.say), o.say);
-    assert.match(hs.say, /^Tell the Host: only the organizer can do this/); assert.ok(hs.say.includes(urls.consoleUrl));
+    assert.match(hs.say, /^Tell the Host: press it on your own Host page/); assert.ok(hs.say.includes(urls.consoleUrl)); assert.ok(!/only the organizer can/.test(hs.say), "a Host's own browser can press it too");
   }
   assert.match(handOver("stop", urls ? { consoleUrl: urls.consoleUrl } : {}).result.press, /cannot be undone/);
   const draft = handOver("start", { consoleUrl: urls.consoleUrl }); assert.equal(draft.result.watch_url, null); assert.match(draft.say, /appears once the game is published and paid/);

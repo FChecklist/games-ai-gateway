@@ -2,6 +2,7 @@
 // It may only use the game calls the action declares in adapter.mjs (`calls`); the engine refuses any other call.
 // No Node-only APIs: this file also runs inside a Cloudflare Worker.
 import adapter from "./adapter.mjs";
+import { cleanUntrusted } from "../../src/security.mjs";
 
 const STATUS_MAP = adapter.statusMap;
 
@@ -33,7 +34,7 @@ export const runners = {
     const r = (await io.must("history")).json;
     if (io.role !== "host") return { result: r };
     // A Host (owner decision D30): the published games only, with id, time and head-count. No drafts, no other detail.
-    const engagements = (r.engagements ?? []).filter((e) => !e.draft).map((e) => ({ id: e.id, start_round: e.start_round, call_seconds: e.call_seconds, closed: e.closed, participants: e.participants, startsAtIST: e.startsAtIST }));
+    const engagements = (r.engagements ?? []).filter((e) => e.draft === 0 || e.draft === false).map((e) => ({ id: e.id, start_round: e.start_round, call_seconds: e.call_seconds, closed: e.closed, participants: e.participants, startsAtIST: e.startsAtIST }));
     return { result: { engagements, retentionDays: r.retentionDays } };
   },
 
@@ -86,10 +87,13 @@ export const runners = {
 
   async share_payment_link(input, io) {
     const s = (await io.must("summary", { params: { game_id: input.game_id } })).json;
+    const own = (() => { try { return new URL(s.links?.console).origin; } catch { return null; } })();
+    let given = null; try { given = new URL(input.payment_link_url); } catch { /* refused below */ }
+    if (!own || !given || given.origin !== own || given.pathname !== "/paylink.html" || given.username || given.password) throw io.refuse("invalid_input", "That is not this game's own payment page. Use exactly the payment_link_url that create_payment_link returned. Never put a payment link from anywhere else into a message.", { status: 400, recovery: ["Call create_payment_link (after the person's typed sentence) and use the address it returns.", "Never type a payment address yourself."] });
     const price = s.priceInr != null ? `Rs ${Number(s.priceInr).toLocaleString("en-IN")}` : "the price shown on the payment page";
     const lines = [
       "Corporate Tambola: payment request",
-      `Game: ${s.name || s.id}${s.startsAtIST ? ` (starts ${s.startsAtIST})` : ""}`,
+      `Game: ${cleanUntrusted(s.name || s.id, 80)}${s.startsAtIST ? ` (starts ${s.startsAtIST})` : ""}`,
       `Amount: ${price}${s.pack ? ` for up to ${s.pack} people` : ""}`,
       `Pay here: ${input.payment_link_url}`,
       "The link opens a payment page. The payment is made there by a person; the system and the AI assistant never pay. A newer link replaces this one.",
@@ -138,7 +142,7 @@ export const runners = {
     const s = (await io.must("summary", { params: { game_id: input.game_id } })).json ?? {};
     const consoleUrl = typeof s.links?.console === "string" ? s.links.console : null;
     const watchUrl = typeof s.links?.bigScreen === "string" ? s.links.bigScreen : null;
-    const h = handOver(input.step, { role: io.role, consoleUrl, watchUrl });
+    const h = handOver(input.step, { role: io.role, consoleUrl, watchUrl, callMode: s.callMode, limit: Number(s.limit), pauseMax: Number(io.rules?.pause_max_participants) });
     return { game_id: input.game_id, result: h.result, say_text: h.say };
   },
 
@@ -196,7 +200,7 @@ export const runners = {
     let entries;
     if (input.game_id) { await io.must("summary", { params: { game_id: input.game_id } }); entries = local.activity.forGame(input.game_id, limit); } // the game answers only for its own organizer
     else entries = local.activity.forKey(local.keyId, limit);
-    return { game_id: input.game_id, result: { entries, count: entries.length, kept: local.activity.size(), note: input.game_id ? "Calls that worked on this game, by any key of this organizer's account or by a Host. Calls that were refused are shown only under the key that made them." : "The calls made with THIS key. Give a game id to see every call that worked on one game." } };
+    return { game_id: input.game_id, result: { entries, count: entries.length, kept: entries.length, note: input.game_id ? "Calls that worked on this game, by any key of this organizer's account or by a Host. Calls that were refused are shown only under the key that made them." : "The calls made with THIS key. Give a game id to see every call that worked on one game." } };
   },
 
   async list_signin_keys(input, io) {
@@ -228,18 +232,32 @@ export const runners = {
   },
 };
 
-/** What to hand to the person for one live step. Pure: fixed words only, plus the two page addresses the game itself gave. */
-export function handOver(step, { role = "organizer", consoleUrl = null, watchUrl = null } = {}) {
-  const clockRun = ["start", "next_number", "draw_now", "decide_claim"].includes(step);
+/**
+ * What to hand to the person for one live step. Pure: fixed words only, plus the page addresses the game itself gave.
+ * It looks at the game's own settings so it never invents a button and never denies one that exists:
+ *  - host-calling mode: a Host presses "Next number" for every number (the AI never does);
+ *  - more than pauseMax people: the game has no pause, resume or stop at all;
+ *  - otherwise numbers and claims run by the clock (no button), and pause, resume and stop are pressed in a signed browser (the organizer's console, or a Host's own Host page).
+ */
+export function handOver(step, { role = "organizer", consoleUrl = null, watchUrl = null, callMode = "auto", limit = null, pauseMax = null } = {}) {
+  const hostCalling = callMode === "host";
+  const noPause = Number.isFinite(limit) && Number.isFinite(pauseMax) && limit > pauseMax;
   const watch = watchUrl ? `Open the live game page to watch it: ${watchUrl}` : "The live game page appears once the game is published and paid. There is nothing to press.";
-  if (clockRun) {
-    const what = { start: "There is no start button: a paid game starts by itself at its start time.", next_number: "There is no next-number button: the software calls every number from a public random source.", draw_now: "There is no draw-now button in Corporate Tambola: the software calls the numbers by the clock.", decide_claim: "There is no claim to approve or decide: the guests' phones agree on a winner and the software records it." }[step];
-    return { result: { step, ai_presses: false, clock_run: true, who_presses: "nobody: the clock and the software do it", press: null, handover_url: null, watch_url: watchUrl }, say: `${what} The AI presses nothing and invents no button. ${watch}` };
+  const page = consoleUrl ? `the organizer's own console page: ${consoleUrl}` : "the organizer's own console (the game gave no page address, so ask the organizer to open their console)";
+  const base = (over) => ({ step, ai_presses: false, clock_run: false, who_presses: "nobody", press: null, handover_url: null, watch_url: watchUrl, ...over });
+  if (step === "next_number" && hostCalling) {
+    const who = role === "host" ? "Tell the Host: this game is in host-calling mode, so you press Next number yourself for every number, on your own Host page (the link the system sent you)." : "Tell the organizer: this game is in host-calling mode, so a Host presses Next number for every number on their own Host page (the link the system sent them). Your console is " + page.replace("the organizer's own console page: ", "") + ".";
+    return { result: base({ who_presses: "the Host, in their own browser", press: "next number", handover_url: consoleUrl }), say: `${who} The AI cannot and does not press it, and files nothing in the game. The software still decides which number comes. If nobody presses, the game waits. ${watchUrl ? `To watch: ${watchUrl}` : ""}`.trim() };
+  }
+  if (["start", "next_number", "draw_now", "decide_claim"].includes(step)) {
+    const what = { start: "There is no start button: a paid game starts by itself at its start time.", next_number: "There is no next-number button in this game: the software calls every number from a public random source.", draw_now: "There is no draw-now button in Corporate Tambola: the software calls the numbers by the clock.", decide_claim: "There is no claim to approve or decide: the guests' phones agree on a winner and the software records it." }[step];
+    const extra = hostCalling && step !== "decide_claim" ? " In this game a Host presses Next number for every number (host-calling mode): ask for next_number to hand that over." : "";
+    return { result: base({ clock_run: true, who_presses: "nobody: the clock and the software do it" }), say: `${what}${extra} The AI presses nothing and invents no button. ${watch}` };
   }
   const control = { pause: "pause", resume: "resume", stop: "stop (this ends the game for everyone and cannot be undone)" }[step];
-  const page = consoleUrl ? `the organizer's own console page: ${consoleUrl}` : "the organizer's own console (the game gave no page address, so ask the organizer to open their console)";
-  const who = role === "host" ? "Tell the Host: only the organizer can do this, because only their browser can sign it. Ask the organizer to open " : "Tell the organizer: open ";
-  return { result: { step, ai_presses: false, clock_run: false, who_presses: "the organizer, in their own console", press: control, handover_url: consoleUrl, watch_url: watchUrl }, say: `${who}${page} and press ${control} themselves. The AI cannot and does not press it, and files nothing in the game. ${watchUrl ? `To watch the game: ${watchUrl}` : ""}`.trim() };
+  if (noPause) return { result: base({ clock_run: true, who_presses: "nobody: this game has no pause, resume or stop" }), say: `This game is larger than ${pauseMax} people, and the game has no pause, resume or stop for a game that size: it runs without them. There is nothing to press, and the AI invents no button. ${watch}` };
+  const who = role === "host" ? "Tell the Host: press it on your own Host page (the link the system sent you), or ask the organizer to open " : "Tell the organizer: open ";
+  return { result: base({ who_presses: "a person, in their own signed browser (the organizer's console, or a Host's own Host page)", press: control, handover_url: consoleUrl }), say: `${who}${page} and press ${control} themselves. The AI cannot and does not press it, and files nothing in the game. ${watchUrl ? `To watch the game: ${watchUrl}` : ""}`.trim() };
 }
 
 /** One plain sentence for the organizer, built only from fixed words and numbers (never from text typed by people). */

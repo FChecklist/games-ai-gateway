@@ -12,7 +12,7 @@ export function toNodeHandler(gw) {
     res.writeHead(r.status, Object.fromEntries(r.headers)); res.end(Buffer.from(await r.arrayBuffer()));
   };
 }
-if (import.meta.url === `file://${process.argv[1].replace(/\/g, "/")}` || process.argv[1]?.endsWith("node-server.mjs")) {
+if (import.meta.url === `file://${process.argv[1].replace(/\\/g, "/")}` || process.argv[1]?.endsWith("node-server.mjs")) {
   const gw = createGateway({ bundle, games, secret: process.env.GATEWAY_SECRET, origins: { tambola: process.env.GAME_ORIGIN_TAMBOLA ?? "http://127.0.0.1:8799" }, audit: (e) => console.log(JSON.stringify(e)) });
   const port = Number(process.env.PORT ?? 8800);
   createServer(toNodeHandler(gw)).listen(port, "127.0.0.1", () => console.log(`Gateway (local only) on http://127.0.0.1:${port}  ->  game ${process.env.GAME_ORIGIN_TAMBOLA ?? "http://127.0.0.1:8799"}`));

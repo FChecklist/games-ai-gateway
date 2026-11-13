@@ -31,7 +31,7 @@ test("PAY: the AI cannot pay in any way: no such action exists, and the gateway 
   // the one payment-related action that reads: with a payment link that points at some other host, nothing outside the game is contacted
   const gid = await draftGame();
   const evil = await act(A.orgKey, "share_payment_link", { game_id: gid, payment_link_url: "https://evil.example/paylink.html?t=" + "a".repeat(48) }, { get: true });
-  assert.ok(evil.json.ok === false || !JSON.stringify(spyCalls).includes("evil.example"));
+  assert.equal(evil.json.ok, false, "a payment link on another host is refused");
   assert.ok(!spyCalls.some((c) => c.url.includes("evil.example")), "the gateway contacted a host that is not the game");
   const forbidden = /\/api\/(checkout|payments|credit|org\/(close|keys\/|ai(?!\/fresh$)))|pay-with-credit|\/publish|\/checkout|\/forge/; // the key LIST (GET /api/org/keys) and the fresh AI key mail are approved (D16, D18); revoke, replace, link and close never
   assert.ok(spyCalls.length > 5);
