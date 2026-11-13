@@ -459,10 +459,12 @@
             "file": "worker",
             "start": "req.method === \"GET\" && p === \"/api/whoami\""
           },
-          "fingerprint": "933d7ad572e5c74d",
-          "lines": 1,
+          "fingerprint": "f30685a9dde82679",
+          "lines": 5,
           "auth": [
-            "kind is host"
+            "deny(a)",
+            "kind is host",
+            "kind is master"
           ],
           "statuses": [],
           "errors": [],
@@ -512,8 +514,8 @@
             "file": "worker",
             "start": "req.method === \"POST\" && p === \"/api/z\") {"
           },
-          "fingerprint": "ebd92d3bc6b7b4fc",
-          "lines": 32,
+          "fingerprint": "8a966a155565c342",
+          "lines": 42,
           "auth": [
             "deny(a)",
             "kind is ai",
@@ -523,15 +525,25 @@
           ],
           "statuses": [
             400,
-            409
+            409,
+            429
           ],
           "errors": [
-            "Check the engagement details."
+            "Check the details and try again.",
+            "Pick the day and time the game starts.",
+            "Please enter the number of people as a whole number from 1 up.",
+            "The game code can use letters, numbers, - and _ only (4 to 40 characters).",
+            "Three demo games a day is the most. Please try again tomorrow, or make this a real game.",
+            "Who can join: choose \\\"list\\\" (only people on a list) or \\\"anyone\\\" (anyone with the link)."
           ],
           "codes": [
-            "demo-cap"
+            "demo-cap",
+            "demo-day",
+            "manual-limit",
+            "prizes-old-game"
           ],
           "body_fields": [
+            "afterPrizes",
             "brand",
             "breaks",
             "callMode",
@@ -540,14 +552,19 @@
             "closed",
             "closing",
             "demo",
+            "employeesOnly",
             "id",
+            "idKind",
             "name",
             "opening",
+            "prizePlan",
             "rewards",
             "rounds",
+            "startMode",
             "startRound",
             "tickets",
             "ties",
+            "verify",
             "whoCanJoin"
           ],
           "observed_access": {
@@ -566,7 +583,7 @@
             "file": "worker",
             "start": "req.method === \"GET\" && p === \"/api/history\""
           },
-          "fingerprint": "9b94b3b44988f073",
+          "fingerprint": "fe5fc0b594eb2413",
           "lines": 8,
           "auth": [
             "deny(a)",
@@ -623,7 +640,7 @@
             "file": "worker",
             "start": "action === \"summary\" && req.method === \"GET\""
           },
-          "fingerprint": "4d32f967b92ccf7f",
+          "fingerprint": "ba11a2e674a72747",
           "lines": 28,
           "auth": [
             "can(team: organizer, AI key, console Host)",
@@ -652,11 +669,12 @@
             "file": "worker",
             "start": "action === \"settings\" && (req.method === \"PATCH\""
           },
-          "fingerprint": "8acff307d2f3fc1b",
-          "lines": 41,
+          "fingerprint": "d53eab730a698c5d",
+          "lines": 62,
           "auth": [
             "can(team: organizer, AI key, console Host)",
             "deny(a)",
+            "kind is host",
             "platform key"
           ],
           "statuses": [
@@ -666,16 +684,22 @@
           ],
           "errors": [
             "Check the details.",
-            "Pick a start time in the future.",
+            "Pick the day and time the game starts.",
+            "Please enter the number of people as a whole number from 1 up.",
             "The engagement has already started, so it can no longer be changed.",
             "The limit cannot be lower than the people already on the list.",
             "Who can join: choose \\\"list\\\" (only people on a list) or \\\"anyone\\\" (anyone with the link)."
           ],
           "codes": [
+            "console-first",
             "demo-cap",
-            "demo-pay"
+            "demo-pay",
+            "id-kind-locked",
+            "manual-limit",
+            "prizes-old-game"
           ],
           "body_fields": [
+            "afterPrizes",
             "brand",
             "breaks",
             "callMode",
@@ -685,15 +709,20 @@
             "closing",
             "coHostLimit",
             "demo",
+            "employeesOnly",
             "guestInvites",
+            "idKind",
             "invites",
             "name",
             "opening",
+            "prizePlan",
             "rewards",
             "rounds",
+            "startMode",
             "startRound",
             "tickets",
             "ties",
+            "verify",
             "whoCanJoin"
           ],
           "observed_access": {
@@ -713,7 +742,7 @@
             "start": "const plm = p.match(",
             "back": 1
           },
-          "fingerprint": "27664235dbe1528f",
+          "fingerprint": "ce7d7233902aa5f7",
           "lines": 16,
           "auth": [
             "deny(a)",
@@ -735,8 +764,7 @@
             "No such engagement.",
             "That many participants needs a custom arrangement. Please write to us.",
             "This game is already paid for.",
-            "This game was cancelled. It cannot be paid for.",
-            "Your Co-host link is for a different game."
+            "This game was cancelled. It cannot be paid for."
           ],
           "codes": [
             "already-paid"
@@ -852,7 +880,7 @@
           "observed_access": {
             "anon": 403,
             "organizer": 200,
-            "host_link": 200,
+            "host_link": 403,
             "host_console": 200,
             "game_ai_key": 200,
             "other_organizer": 403
@@ -865,8 +893,8 @@
             "file": "worker",
             "start": "action === \"participants\" && req.method === \"GET\""
           },
-          "fingerprint": "4cbdaeaa9f5ad270",
-          "lines": 7,
+          "fingerprint": "ef8c1536b92e09c2",
+          "lines": 9,
           "auth": [
             "can(team: organizer, AI key, console Host)",
             "deny(a)"
@@ -891,7 +919,7 @@
             "file": "worker",
             "start": "action === \"results\" && req.method === \"GET\""
           },
-          "fingerprint": "1bf4d94f6134b710",
+          "fingerprint": "27a25483b7d3980f",
           "lines": 7,
           "auth": [],
           "statuses": [],
@@ -914,13 +942,15 @@
             "file": "worker",
             "start": "action === \"prizes\" && req.method === \"GET\""
           },
-          "fingerprint": "4794148310765b9f",
+          "fingerprint": "8522cf28c9e2d364",
           "lines": 1,
           "auth": [
             "can(team: organizer, AI key, console Host)",
             "deny(a)",
             "kind is ai",
-            "kind is host"
+            "kind is host",
+            "kind is master",
+            "platform key"
           ],
           "statuses": [],
           "errors": [],
@@ -968,8 +998,8 @@
             "file": "worker",
             "start": "action === \"announce\" && req.method === \"POST\""
           },
-          "fingerprint": "eccb559fd94cc165",
-          "lines": 15,
+          "fingerprint": "b9b91c451da68df2",
+          "lines": 16,
           "auth": [
             "can(team: organizer, AI key, console Host)",
             "deny(a)"
@@ -1058,15 +1088,21 @@
             "file": "worker",
             "start": "action === \"erase\" && req.method === \"POST\""
           },
-          "fingerprint": "e1006ab3508af933",
-          "lines": 7,
+          "fingerprint": "45e2e4acb20102b2",
+          "lines": 8,
           "auth": [
             "can(person: organizer or console Host, never an AI key)",
             "deny(a)"
           ],
-          "statuses": [],
-          "errors": [],
-          "codes": [],
+          "statuses": [
+            409
+          ],
+          "errors": [
+            "The game is being played right now. You can delete the participants' data as soon as it ends."
+          ],
+          "codes": [
+            "game-running"
+          ],
           "body_fields": [],
           "observed_access": {
             "anon": 403,
@@ -2005,7 +2041,7 @@
               "per_guest": {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 10,
+                "maximum": 4,
                 "ask": "How many people may each guest invite?"
               },
               "categories": {
@@ -4145,6 +4181,12 @@
       "game_rules": {
         "action_list": [
           "join",
+          "logo",
+          "rehearsals",
+          "rehearsal",
+          "rehearsalclose",
+          "gamelog",
+          "changes",
           "claims",
           "bogey",
           "settle",
@@ -4152,6 +4194,7 @@
           "info",
           "participants",
           "erase",
+          "discard",
           "reuse",
           "roster",
           "settings",
@@ -4180,7 +4223,12 @@
           "reopen",
           "clone",
           "leave",
-          "datareq"
+          "datareq",
+          "checkin",
+          "checkins",
+          "presence",
+          "who",
+          "override"
         ],
         "host_actions": [
           "participants",
@@ -4190,6 +4238,7 @@
           "announce",
           "prizes",
           "prizegiven",
+          "override",
           "reportlink",
           "life"
         ],
@@ -4220,6 +4269,7 @@
             "GET /api/org/keys": "used",
             "GET /api/org/team": "used",
             "GET /api/payments/status": "payments are never made by the AI",
+            "GET /api/payments/where": "payments are never made by the AI",
             "GET /api/whoami": "used",
             "GET /api/z/ai-manifest": "the game's own AI link manual, replaced by this gateway",
             "GET /api/z/schedule": "used",
@@ -4229,6 +4279,7 @@
             "POST /api/auth/link": "sign-in is a human step",
             "POST /api/auth/verify": "sign-in is a human step",
             "POST /api/checkout": "payments are never made by the AI",
+            "POST /api/host/become-organizer": "a Host becomes an organizer: an account step with personal data, only a person",
             "POST /api/inbound-email": "mail service only",
             "POST /api/lifecycle/tick": "scheduler only",
             "POST /api/notices": "site news",
@@ -4239,11 +4290,13 @@
             "POST /api/org/ai/revoke": "account, keys, hosts and co-hosts: the organizer's console (they need personal data)",
             "POST /api/org/close": "account, keys, hosts and co-hosts: the organizer's console (they need personal data)",
             "POST /api/org/cohost": "account, keys, hosts and co-hosts: the organizer's console (they need personal data)",
+            "POST /api/org/credit": "account, keys, hosts and co-hosts: the organizer's console (they need personal data)",
             "POST /api/org/host": "account, keys, hosts and co-hosts: the organizer's console (they need personal data)",
             "POST /api/org/host/link": "account, keys, hosts and co-hosts: the organizer's console (they need personal data)",
             "POST /api/org/keys/revoke": "account, keys, hosts and co-hosts: the organizer's console (they need personal data)",
             "POST /api/org/role/accept": "account, keys, hosts and co-hosts: the organizer's console (they need personal data)",
             "POST /api/org/team/retire": "used",
+            "POST /api/pass": "a prospect's demo pass link: sales, not part of a game",
             "POST /api/payments/paytest": "payments are never made by the AI",
             "POST /api/payments/test": "payments are never made by the AI",
             "POST /api/payments/verify": "payments are never made by the AI",
@@ -4255,22 +4308,30 @@
             "POST /api/z/suggestions": "suggestion board: later"
           },
           "patterns": {
+            "/^/api/beacon/([0-9a-f]{64})/public/(latest|\\d{1,10})$/": "the public randomness beacon (read by guests' phones)",
             "/^/api/credit-note/(cn_[0-9a-f]{32})$/": "invoices: human",
             "/^/api/invoice/(inv_[0-9a-f]{32})$/": "invoices: human",
             "/^/api/invoice/(inv_[0-9a-f]{32})(\\.fragment|\\.pdf|/email)$/": "invoices: human",
             "/^/api/owner/audit/(access|(sys|org:[0-9a-f]{16}|[A-Za-z0-9_-]{4,40}))(?:/(verify|analyze|hold))?$/": "platform owner only",
             "/^/api/owner/visits/(summary|journey/([A-Za-z0-9_]{32,40}))$/": "platform owner only",
             "/^/api/paylink/([0-9a-f]{48})(/checkout)?$/": "the public pay page (used by the payer, never by the AI), except the read of its status",
+            "/^/api/payments/(pay_[0-9a-f]{16})/(receipt|invoice)$/": "payments are never made by the AI",
             "/^/api/payments/paytest/(pay_[0-9a-f]{16})$/": "payments are never made by the AI",
             "/^/api/report/([A-Za-z0-9_-]{4,40})$/": "report link: secret, goes to the organizer's e-mail",
             "/^/api/z/([A-Za-z0-9_-]{3,40})/control(/key|/request|/request/clear)?$/": "control: pause, resume and stop are live actions that only a person presses (AI hand-over rule); the AI only reads the open requests (control_requests) and hands over the page",
-            "/^/api/z/([A-Za-z0-9_-]{4,40})/(join|claims|bogey|settle|results|info|participants|erase|reuse|roster|settings|publish|summary|announce|unbind|seats|names|mark|won|over|invites|life|vote|confirm|prizes|prizegiven|myprizes|reportlink|person|forget|cohost|cancel-preview|cancel|reopen|clone|leave|datareq)$/": "engagement actions (classified one by one below)",
+            "/^/api/z/([A-Za-z0-9_-]{4,40})/(join|logo|rehearsals|rehearsal|rehearsalclose|gamelog|changes|claims|bogey|settle|results|info|participants|erase|discard|reuse|roster|settings|publish|summary|announce|unbind|seats|names|mark|won|over|invites|life|vote|confirm|prizes|prizegiven|myprizes|reportlink|person|forget|cohost|cancel-preview|cancel|reopen|clone|leave|datareq|checkin|checkins|presence|who|override)$/": "engagement actions (classified one by one below)",
             "/^/api/z/([A-Za-z0-9_-]{4,40})/(people|waiting|me)((?:/[A-Za-z0-9_-]+){0,2})$/": "engagement actions (classified one by one below)",
             "/^/api/z/([A-Za-z0-9_-]{4,40})/paylink$/": "used",
             "/^/api/z/suggestions/(\\d+)/(vote|status)$/": "suggestion board: later"
           },
           "engagement_actions": {
             "join": "guest action (mobile number)",
+            "logo": "the organizer's logo as a picture for e-mails: not needed by the AI",
+            "rehearsals": "rehearsal cards of a real game: later (a rehearsal is a live-like run that only a person starts)",
+            "rehearsal": "starts a rehearsal of a real game: a live-like action that only a person presses (AI hand-over rule)",
+            "rehearsalclose": "closes a rehearsal early: a live-like action that only a person presses",
+            "gamelog": "the game's own plain-words log: later (the gateway keeps its own activity log, list_activity)",
+            "changes": "the game's own change history: later (the gateway keeps its own activity log, list_activity)",
             "claims": "guest action",
             "bogey": "guest action",
             "settle": "nobody may set winners",
@@ -4278,6 +4339,7 @@
             "info": "public settings, covered by game_status",
             "participants": "used",
             "erase": "used",
+            "discard": "deletes an unpublished draft: not offered yet; the AI can cancel a game after a typed confirmation",
             "reuse": "copies guest lists (personal data)",
             "roster": "loads guest names and numbers (personal data)",
             "settings": "used",
@@ -4306,7 +4368,12 @@
             "reopen": "used",
             "clone": "used",
             "leave": "guest's own right",
-            "datareq": "guest's own right"
+            "datareq": "guest's own right",
+            "checkin": "guest check-in (a guest's own action)",
+            "checkins": "guest check-in list (personal data)",
+            "presence": "guest phones saying they are listening",
+            "who": "guest action (employee ID lookup)",
+            "override": "decides who receives a prize: a person only (AI hand-over rule: the AI never approves or decides a claim)"
           }
         },
         "status_strings": [
@@ -4320,7 +4387,7 @@
           "published, payment due before the start"
         ],
         "constants": {
-          "max_invites_per_person": 10,
+          "max_invites_per_person": 4,
           "max_rounds": 5,
           "demo_cap": 10,
           "max_drafts": 10,
@@ -4527,8 +4594,8 @@
           },
           {
             "id": "full2",
-            "label": "Full Two-Ticket House",
-            "how": "Mark all 30 numbers across your two tickets.",
+            "label": "Super Bumper House",
+            "how": "Mark all 30 numbers of your two tickets together.",
             "max": 100,
             "kind": "set",
             "scope": "two_ticket"
@@ -4574,37 +4641,37 @@
         {
           "n": 4,
           "topic": "Guest data is deleted",
-          "say": "Guests' names and mobile numbers, and their technical records, are erased within 24 hours after the game ends (the job runs at 20 hours). A game that did not start (nobody paid) is treated the same way: its guests' data, people lists, waiting requests, personal links and Co-host details are erased 20 hours after the time it was meant to end, and the game is then closed (\"This game did not start. Your details have been erased.\"); a reschedule moves that clock, and a game that is not paid for yet can be set at most 30 days ahead; a paid game can be moved to any day within 365 days of the payment. The settings of a game that did not start stay for 30 days so the organizer can create a new game like it. Kept on purpose for 365 days and then deleted automatically: the organizer's own details, and the winners' record with their prize hand-over details (the name and mobile number a winner confirms)."
+          "say": "Guests' names and mobile numbers, and their technical records, are auto-deleted within 24 hours after the game ends (the job runs at 20 hours). A game that did not start (nobody paid) is treated the same way: its guests' data, people lists, waiting requests, personal links and Co-host details are auto-deleted 20 hours after the time it was meant to end, and the game is then closed (\"This game did not start. Your details have been auto-deleted.\"); a reschedule moves that clock, and a game that is not paid for yet can be set at most 30 days ahead; a paid game can be moved to any day within 365 days of the payment. The settings of a game that did not start stay for 30 days so the organizer can create a new game like it. Kept on purpose for 365 days and then deleted automatically: the organizer's own details, and the winners' record with their prize hand-over details (the name and mobile number a winner confirms)."
         },
         {
           "n": 5,
           "topic": "Encrypted and logged",
-          "say": "Data is encrypted in transit. Names and mobile numbers are also sealed with AES-256 at rest. The system never store card details. The system keep billing data for audit and tax reasons. The system keep a private, tamper-evident security log, readable only by the system and deleted after 365 days. Every AI action is logged and shown to the organizer."
+          "say": "Data is encrypted in transit. Names and mobile numbers are also sealed with AES-256 at rest. Card details are never stored. Billing data is kept for audit and tax reasons. A protected, tamper-evident security log is kept, readable only by the owner and deleted after 365 days. Every AI action is logged and shown to the organizer."
         },
         {
           "n": 6,
           "topic": "No one can cheat",
-          "say": "The software, not any person, decides the winners, using public random numbers that every phone checks. A result counts only when several different phones agree. The Organizer, a Host, a Co-host, the AI assistant and the system cannot choose, change or remove a winner, a number or a ticket. The system makes cheating very hard, not impossible: many people with many phones colluding could in theory agree on a false result."
+          "say": "No one knows the next number. Not the organizer, not the Host, not the Co-host, not the AI assistant and not the system. Each number comes from a public random value that is digitally signed, unique to that game and created for that moment only. Once a number is made, every player sees the same number in that game at the same time. The software, not any person, decides the winners, and every phone checks it. A result counts only when several different phones agree. The Organizer, a Host, a Co-host, the AI assistant and the service cannot choose, change or remove a winner, a number or a ticket. The system makes cheating very hard, not impossible: many people with many phones colluding could in theory agree on a false result."
         },
         {
           "n": 7,
           "topic": "Laws and privacy",
-          "say": "The software is designed to follow India's DPDP Act 2023, the EU GDPR and the US CCPA. There are no ad trackers and the system never sell data. Guests never see each other's data. This is the system's own statement, not a certificate: the system hold no outside certification such as ISO 27001 or SOC 2."
+          "say": "The software is designed to follow India's DPDP Act 2023, the EU GDPR and the US CCPA. There are no ad trackers, and data is never sold. Guests never see each other's data. This is the owner's own statement, not a certificate: no outside certification such as ISO 27001 or SOC 2 is held."
         },
         {
           "n": 8,
           "topic": "What the AI can do",
-          "say": "The AI assistant can build a draft, change it before the start, message guests and read results. It cannot pay, make a pay link, publish, cancel a game, erase data, pause or stop the game, or choose winners, and it never sees guests' names or mobile numbers. The organizer does those steps in their own console."
+          "say": "The AI assistant can build a draft, change it before the start, message guests and read results. It cannot pay, make a pay link, publish, cancel a game, delete data, pause or stop the game, or choose winners, and it never sees guests' names or mobile numbers. The organizer does those steps in their own console."
         },
         {
           "n": 9,
           "topic": "Money",
-          "say": "Building and publishing are free. The organizer pays by the size of the game. No payment, no game: there is no separate payment cut-off, so the game can be paid at any time until the guests' data is erased, and a late payment starts the game 2 minutes after it is confirmed. They can change or cancel freely until paying. The system do not give refunds. If you cancel a paid game before it starts, your payment stays as credit for your next game for 365 days. Unused credit lapses at the end of day 365. Once the start time has passed a paid game cannot be cancelled. Unused places are not credited."
+          "say": "Building and publishing are free. The organizer pays by the size of the game. No payment, no game: there is no separate payment cut-off, so the game can be paid at any time until the guests' data is auto-deleted, and a late payment starts the game 2 minutes after it is confirmed. They can change or cancel freely until paying. If you cancel a paid game before it starts, your payment stays as credit for your next game, valid for 365 days. Unused credit lapses at the end of day 365. Once the start time has passed a paid game cannot be cancelled. Unused places are not credited."
         },
         {
           "n": 10,
           "topic": "What a game can include",
-          "say": "A game can have up to 5 rounds, many prize types, brand moments (5 for each ticket per person: an opening, up to 3 during the game and a closing; each a message, a YouTube link, a video or audio file, or a lucky draw), invitations (each person on an invite list gets a personal link; people not on a list can wait for approval), a big screen, Hosts (up to 5), Co-hosts (no limit) and a PDF report. Only the Organizer and Hosts have an e-mail address on file; guests and Co-hosts give a name and mobile number only."
+          "say": "A game can have up to 5 rounds, many prize types, brand moments (5 for each ticket per person: an opening, up to 3 during the game and a closing; each a message, a YouTube link, a video or audio file, or a lucky draw), invitations (each person on an invite list gets a personal link; people not on a list can wait for approval), a big screen, Hosts (up to 5), Co-hosts (no limit) and a PDF report. Only the Organizer and Hosts have an e-mail address on file; guests and Co-hosts give a name and mobile number only (a guest in an open game may also give an optional email ID for that game, deleted with the rest within 24 hours)."
         }
       ],
       "fact_rules": [
@@ -4628,7 +4695,7 @@
         },
         {
           "fact": 8,
-          "phrase": "erase data",
+          "phrase": "delete data",
           "action": "erase_guest_data",
           "decision": "D3"
         }
@@ -6123,12 +6190,12 @@
         },
         {
           "q": "Does the game's own public facts page agree with this?",
-          "a": "Not completely. The game's public fact 8 says the AI assistant cannot make a pay link, cancel a game, erase data. That sentence describes the game's own AI link. Through this gateway, with the organizer's own key, the AI can make the payment link, can cancel a game that has not started, and can erase guest data when the game is over, but only after the organizer has agreed and typed the confirmation sentence the system shows (the AI never pays, never publishes, and never chooses winners). The owner has to decide whether to change the public fact or to remove these steps (see the owner decisions).",
+          "a": "Not completely. The game's public fact 8 says the AI assistant cannot make a pay link, cancel a game, delete data. That sentence describes the game's own AI link. Through this gateway, with the organizer's own key, the AI can make the payment link, can cancel a game that has not started, and can erase guest data when the game is over, but only after the organizer has agreed and typed the confirmation sentence the system shows (the AI never pays, never publishes, and never chooses winners). The owner has to decide whether to change the public fact or to remove these steps (see the owner decisions).",
           "from": "game facts compared with the registry"
         },
         {
           "q": "How do I pay, and can the AI pay?",
-          "a": "The AI can never pay. The AI can create one payment link for the game. A person (for example the finance team) opens it and pays on the payment page through Razorpay; payments go through IT Services by Rajat Agarwal. The link works for 7 days and a new link cancels the old one. Building and publishing are free. The organizer pays by the size of the game. No payment, no game: there is no separate payment cut-off, so the game can be paid at any time until the guests' data is erased, and a late payment starts the game 2 minutes after it is confirmed. They can change or cancel freely until paying. The system do not give refunds. If you cancel a paid game before it starts, your payment stays as credit for your next game for 365 days. Unused credit lapses at the end of day 365. Once the start time has passed a paid game cannot be cancelled. Unused places are not credited.",
+          "a": "The AI can never pay. The AI can create one payment link for the game. A person (for example the finance team) opens it and pays on the payment page through Razorpay; payments go through IT Services by Rajat Agarwal. The link works for 7 days and a new link cancels the old one. Building and publishing are free. The organizer pays by the size of the game. No payment, no game: there is no separate payment cut-off, so the game can be paid at any time until the guests' data is auto-deleted, and a late payment starts the game 2 minutes after it is confirmed. They can change or cancel freely until paying. If you cancel a paid game before it starts, your payment stays as credit for your next game, valid for 365 days. Unused credit lapses at the end of day 365. Once the start time has passed a paid game cannot be cancelled. Unused places are not credited.",
           "from": "registry + game facts"
         },
         {
@@ -6153,32 +6220,32 @@
         },
         {
           "q": "Can guests invite other people?",
-          "a": "Yes, if the organizer switches it on (set_guest_invites). Each guest may invite up to 10 people. Kinds of guests: family,colleagues,friends,dealers,vendors,customers,partners,franchisees,neighbours,guests.",
+          "a": "Yes, if the organizer switches it on (set_guest_invites). Each guest may invite up to 4 people. Kinds of guests: family,colleagues,friends,dealers,vendors,customers,partners,franchisees,neighbours,guests.",
           "from": "game code"
         },
         {
           "q": "What are the prize types (houses)?",
-          "a": "early5 (Early Five): Be the first to mark any 5 of your numbers. Up to 100 winners. early7 (Early Seven): Be the first to mark any 7 of your numbers. Up to 100 winners. early10 (Early Ten): Be the first to mark any 10 of your numbers. Up to 100 winners. top (Top Line): Mark all 5 numbers of the top line. Up to 100 winners. mid (Middle Line): Mark all 5 numbers of the middle line. Up to 100 winners. bot (Bottom Line): Mark all 5 numbers of the bottom line. Up to 100 winners. twolines (Two Lines): Be the first to complete any two of your three lines. Up to 100 winners. corners (Four Corners): Mark the first and last number of the top and bottom lines. Up to 100 winners. star (Star): Mark the four corners and the centre number of the middle line. Up to 100 winners. plus (Plus): Mark the whole middle line and the middle number of the top and bottom lines. Up to 100 winners. frame (Frame): Mark the top line, the bottom line and the first and last number of the middle line. Up to 100 winners. topbottom (Top and Bottom): Mark both the top line and the bottom line. Up to 100 winners. midcorners (Middle and Corners): Mark the whole middle line and the four corners. Up to 100 winners. odd5 (Odd Five): Be the first to mark any 5 odd numbers. Up to 100 winners. even5 (Even Five): Be the first to mark any 5 even numbers. Up to 100 winners. low5 (Low Five): Be the first to mark 5 numbers from 1 to 30. Up to 100 winners. high5 (High Five): Be the first to mark 5 numbers from 61 to 90. Up to 100 winners. full (Full House): Mark all 15 numbers of your ticket. Up to 100 winners. full2 (Full Two-Ticket House): Mark all 30 numbers across your two tickets. Up to 100 winners. unlucky (Unlucky): Goes to the ticket with the fewest numbers marked when the first Full House is completed (or when the game ends). A tie is settled fairly by the game's public random number. Up to 1 winner.",
+          "a": "early5 (Early Five): Be the first to mark any 5 of your numbers. Up to 100 winners. early7 (Early Seven): Be the first to mark any 7 of your numbers. Up to 100 winners. early10 (Early Ten): Be the first to mark any 10 of your numbers. Up to 100 winners. top (Top Line): Mark all 5 numbers of the top line. Up to 100 winners. mid (Middle Line): Mark all 5 numbers of the middle line. Up to 100 winners. bot (Bottom Line): Mark all 5 numbers of the bottom line. Up to 100 winners. twolines (Two Lines): Be the first to complete any two of your three lines. Up to 100 winners. corners (Four Corners): Mark the first and last number of the top and bottom lines. Up to 100 winners. star (Star): Mark the four corners and the centre number of the middle line. Up to 100 winners. plus (Plus): Mark the whole middle line and the middle number of the top and bottom lines. Up to 100 winners. frame (Frame): Mark the top line, the bottom line and the first and last number of the middle line. Up to 100 winners. topbottom (Top and Bottom): Mark both the top line and the bottom line. Up to 100 winners. midcorners (Middle and Corners): Mark the whole middle line and the four corners. Up to 100 winners. odd5 (Odd Five): Be the first to mark any 5 odd numbers. Up to 100 winners. even5 (Even Five): Be the first to mark any 5 even numbers. Up to 100 winners. low5 (Low Five): Be the first to mark 5 numbers from 1 to 30. Up to 100 winners. high5 (High Five): Be the first to mark 5 numbers from 61 to 90. Up to 100 winners. full (Full House): Mark all 15 numbers of your ticket. Up to 100 winners. full2 (Super Bumper House): Mark all 30 numbers of your two tickets together. Up to 100 winners. unlucky (Unlucky): Goes to the ticket with the fewest numbers marked when the first Full House is completed (or when the game ends). A tie is settled fairly by the game's public random number. Up to 1 winner.",
           "from": "game code"
         },
         {
           "q": "How are winners decided? Can anyone change them?",
-          "a": "The software, not any person, decides the winners, using public random numbers that every phone checks. A result counts only when several different phones agree. The Organizer, a Host, a Co-host, the AI assistant and the system cannot choose, change or remove a winner, a number or a ticket. The system makes cheating very hard, not impossible: many people with many phones colluding could in theory agree on a false result.",
+          "a": "No one knows the next number. Not the organizer, not the Host, not the Co-host, not the AI assistant and not the system. Each number comes from a public random value that is digitally signed, unique to that game and created for that moment only. Once a number is made, every player sees the same number in that game at the same time. The software, not any person, decides the winners, and every phone checks it. A result counts only when several different phones agree. The Organizer, a Host, a Co-host, the AI assistant and the service cannot choose, change or remove a winner, a number or a ticket. The system makes cheating very hard, not impossible: many people with many phones colluding could in theory agree on a false result.",
           "from": "game facts"
         },
         {
           "q": "What happens to guests' data? What is deleted and when?",
-          "a": "Guests' names and mobile numbers, and their technical records, are erased within 24 hours after the game ends (the job runs at 20 hours). A game that did not start (nobody paid) is treated the same way: its guests' data, people lists, waiting requests, personal links and Co-host details are erased 20 hours after the time it was meant to end, and the game is then closed (\"This game did not start. Your details have been erased.\"); a reschedule moves that clock, and a game that is not paid for yet can be set at most 30 days ahead; a paid game can be moved to any day within 365 days of the payment. The settings of a game that did not start stay for 30 days so the organizer can create a new game like it. Kept on purpose for 365 days and then deleted automatically: the organizer's own details, and the winners' record with their prize hand-over details (the name and mobile number a winner confirms). This gateway has no field for names, mobile numbers or e-mails, never stores an API key, and logs only the action name, game id and status. The AI never sees guests' names or numbers.",
+          "a": "Guests' names and mobile numbers, and their technical records, are auto-deleted within 24 hours after the game ends (the job runs at 20 hours). A game that did not start (nobody paid) is treated the same way: its guests' data, people lists, waiting requests, personal links and Co-host details are auto-deleted 20 hours after the time it was meant to end, and the game is then closed (\"This game did not start. Your details have been auto-deleted.\"); a reschedule moves that clock, and a game that is not paid for yet can be set at most 30 days ahead; a paid game can be moved to any day within 365 days of the payment. The settings of a game that did not start stay for 30 days so the organizer can create a new game like it. Kept on purpose for 365 days and then deleted automatically: the organizer's own details, and the winners' record with their prize hand-over details (the name and mobile number a winner confirms). This gateway has no field for names, mobile numbers or e-mails, never stores an API key, and logs only the action name, game id and status. The AI never sees guests' names or numbers.",
           "from": "game facts + registry"
         },
         {
           "q": "Is it encrypted and logged?",
-          "a": "Data is encrypted in transit. Names and mobile numbers are also sealed with AES-256 at rest. The system never store card details. The system keep billing data for audit and tax reasons. The system keep a private, tamper-evident security log, readable only by the system and deleted after 365 days. Every AI action is logged and shown to the organizer.",
+          "a": "Data is encrypted in transit. Names and mobile numbers are also sealed with AES-256 at rest. Card details are never stored. Billing data is kept for audit and tax reasons. A protected, tamper-evident security log is kept, readable only by the owner and deleted after 365 days. Every AI action is logged and shown to the organizer.",
           "from": "game facts"
         },
         {
           "q": "Which laws and standards does it follow?",
-          "a": "The software is designed to follow India's DPDP Act 2023, the EU GDPR and the US CCPA. There are no ad trackers and the system never sell data. Guests never see each other's data. This is the system's own statement, not a certificate: the system hold no outside certification such as ISO 27001 or SOC 2.",
+          "a": "The software is designed to follow India's DPDP Act 2023, the EU GDPR and the US CCPA. There are no ad trackers, and data is never sold. Guests never see each other's data. This is the owner's own statement, not a certificate: no outside certification such as ISO 27001 or SOC 2 is held.",
           "from": "game facts"
         },
         {
@@ -6188,7 +6255,7 @@
         },
         {
           "q": "What can a game include?",
-          "a": "A game can have up to 5 rounds, many prize types, brand moments (5 for each ticket per person: an opening, up to 3 during the game and a closing; each a message, a YouTube link, a video or audio file, or a lucky draw), invitations (each person on an invite list gets a personal link; people not on a list can wait for approval), a big screen, Hosts (up to 5), Co-hosts (no limit) and a PDF report. Only the Organizer and Hosts have an e-mail address on file; guests and Co-hosts give a name and mobile number only.",
+          "a": "A game can have up to 5 rounds, many prize types, brand moments (5 for each ticket per person: an opening, up to 3 during the game and a closing; each a message, a YouTube link, a video or audio file, or a lucky draw), invitations (each person on an invite list gets a personal link; people not on a list can wait for approval), a big screen, Hosts (up to 5), Co-hosts (no limit) and a PDF report. Only the Organizer and Hosts have an e-mail address on file; guests and Co-hosts give a name and mobile number only (a guest in an open game may also give an optional email ID for that game, deleted with the rest within 24 hours).",
           "from": "game facts"
         },
         {
@@ -6213,7 +6280,7 @@
         },
         {
           "q": "How is the AI's activity recorded?",
-          "a": "Every call carries the label 'AI: <name of the assistant>' to the game, which keeps a private, tamper-evident log. The gateway itself logs only the time, action, game id, role and result code: no keys, no personal data. The organizer can read this log with list_activity (it is kept in the gateway's memory and is lost when the gateway restarts). Data is encrypted in transit. Names and mobile numbers are also sealed with AES-256 at rest. The system never store card details. The system keep billing data for audit and tax reasons. The system keep a private, tamper-evident security log, readable only by the system and deleted after 365 days. Every AI action is logged and shown to the organizer.",
+          "a": "Every call carries the label 'AI: <name of the assistant>' to the game, which keeps a private, tamper-evident log. The gateway itself logs only the time, action, game id, role and result code: no keys, no personal data. The organizer can read this log with list_activity (it is kept in the gateway's memory and is lost when the gateway restarts). Data is encrypted in transit. Names and mobile numbers are also sealed with AES-256 at rest. Card details are never stored. Billing data is kept for audit and tax reasons. A protected, tamper-evident security log is kept, readable only by the owner and deleted after 365 days. Every AI action is logged and shown to the organizer.",
           "from": "game facts + registry"
         },
         {

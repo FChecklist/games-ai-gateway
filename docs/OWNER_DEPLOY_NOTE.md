@@ -17,6 +17,17 @@ Notes:
 - The game answers `GET /api/mode` with **LIVE** (real payments). So the zero-live-games check below is not a formality.
 - Other game sites (Bingo, Lucky Draw, Snakes and Ladders, Tic Tac Toe) have no gateway adapter yet, so there is nothing to re-check for them.
 
+## 1b. Result of the re-check against c6897f29061c (done 2026-11-13, local only)
+
+- The drift guard **failed first, as designed**: the live game has routes the gateway had never seen. Sixteen items (fifteen routes and one wording conflict). The routes: `/api/host/become-organizer`, `/api/pass`, the public randomness beacon, and these game actions: logo, rehearsals, rehearsal, rehearsalclose, gamelog, changes, discard, checkin, checkins, presence, who, override.
+- **None was given to the AI.** Each is listed as "not offered" with its reason in the adapter. The two that matter most: `override` (a person changes who receives a prize: a live decision, so the AI hand-over rule keeps it human) and the rehearsal start and close (live-like, human). `discard` (delete a draft) is not offered; the AI can still cancel a game after a typed confirmation.
+- The game's own public fact 8 now says "delete data" instead of "erase data" (the game removed the word "erase" from customer text). The recorded wording conflict follows the new word.
+- The route `control/request` (read of open requests) now refuses a Host who comes in through the game's AI link (the organizer is unchanged); the registry and `ai.md` show the new access table.
+- The claim hand-over sentence now says that only a person can change who receives a prize (the new override control), instead of saying there is nothing to decide.
+- After this, `npm run generate` passes and **all tests pass against c6897f2** (108 live and static tests), including the live walk of the organizer, Host and limited-key lifecycles.
+- Not yet done: a fresh independent Rule 7c audit of these changes (required before staging), and the check of the other games (they have no adapter; their live commits are only recorded below).
+- Other sites' live commits (read-only, for the record): Bingo `f17d1906d8a7`, Luck by Chance `ebda7644b98d`, Luck Draw `d040396f69f0`, Snakes and Ladders `042b4d666c68`, Tic Tac Toe `fa5ab0afa895`. The gateway has no adapter for them, so no drift check exists for them.
+
 ## 2. Re-check steps (all local, none touches a live site or a game repo)
 
 1. In the game checkout, bring in the live commit and check it out in a separate worktree, never in the owner's working copy: `git -C C:\ct\tambola fetch origin` (reads only; adds objects to `.git`), then `git -C C:\ct\tambola worktree add C:\ct\tambola-live-check c6897f29061c`. If the commit is not on `origin`, stop and ask the owner where it came from.

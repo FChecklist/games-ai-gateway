@@ -159,7 +159,7 @@ export function buildRegistry({ adapter, content, lifecycle = lifecycleDefault, 
   const titles = (role) => actions.filter((a) => a.roles.includes(role) && a.id !== "check_key").map((a) => a.title.charAt(0).toLowerCase() + a.title.slice(1));
   const detected = [];
   const f8 = fact(8);
-  const phraseMap = [["make a pay link", "create_payment_link"], ["cancel a game", "cancel_game"], ["erase data", "erase_guest_data"]]; // "pause or stop the game" is no longer a conflict: the AI hand-over rule means the AI presses and files neither
+  const phraseMap = [["make a pay link", "create_payment_link"], ["cancel a game", "cancel_game"], ["delete data", "erase_guest_data"]]; // "pause or stop the game" is no longer a conflict: the AI hand-over rule means the AI presses and files neither
   for (const [phrase, actionId] of phraseMap) if (f8.includes(phrase) && byId[actionId]) detected.push({ fact: 8, phrase, action: actionId });
   const known = content.knownFactConflicts.map(({ fact: f, phrase, action }) => ({ fact: f, phrase, action }));
   const key = (c) => `${c.fact}|${c.phrase}|${c.action}`;

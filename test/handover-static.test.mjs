@@ -21,7 +21,7 @@ const WRITE_PAIRS_ALLOWED = {
   create_game: ["create"], change_settings: ["settings"], set_guest_invites: ["settings"], change_extra_settings: ["settings"], create_payment_link: ["paylink_create"], cancel_game: ["cancel"],
   mark_prize_given: ["prizegiven"], announce: ["announce"], erase_guest_data: ["erase"], clone_game: ["clone"], retire_team_member: ["team_retire"], reopen_game: ["reopen"], request_fresh_ai_key: ["ai_fresh"],
 };
-const LIVE_PATH = /\/(control|claim|claims|call|draw|start|pause|resume|stop|end|settle|bogey|won|over|vote|next)(\/|$|\?)/;
+const LIVE_PATH = /\/(control|claim|claims|call|draw|start|pause|resume|stop|end|settle|override|rehearsal|rehearsalclose|bogey|won|over|vote|next)(\/|$|\?)/;
 const PAY_PATH = /\/api\/(checkout|payments|credit|proforma)|pay-with-credit|\/pay(\/|$)|\/publish$|\/forget$/;
 
 test("RULE TEXT: the four-point rule is in the registry, the first-read page, the short index, the OpenAPI file, every game's do_not and the FAQ", () => {

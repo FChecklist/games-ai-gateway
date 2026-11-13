@@ -119,5 +119,5 @@ export const faq = [
 export const knownFactConflicts = [
   { fact: 8, phrase: "make a pay link", action: "create_payment_link", decision: "D2" },
   { fact: 8, phrase: "cancel a game", action: "cancel_game", decision: "D3" },
-  { fact: 8, phrase: "erase data", action: "erase_guest_data", decision: "D3" },
+  { fact: 8, phrase: "delete data", action: "erase_guest_data", decision: "D3" },
 ];

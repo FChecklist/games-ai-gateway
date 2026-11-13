@@ -35,9 +35,9 @@ test("the game adds a new route -> generation FAILS until it is classified", () 
 });
 
 test("a route's code changes -> the fingerprint and the readable facts CHANGE, so the diff shows it", () => {
-  const changed = build({ sources: src((s) => { s.worker = s.worker.replaceAll("Check the engagement details.", "Check the details."); }) });
+  const changed = build({ sources: src((s) => { s.worker = s.worker.replaceAll("Pick the day and time the game starts.", "Pick the day and time."); }) });
   assert.notEqual(changed.games.tambola.routes.create.fingerprint, base.games.tambola.routes.create.fingerprint);
-  assert.ok(changed.games.tambola.routes.create.errors.includes("Check the details."));
+  assert.ok(changed.games.tambola.routes.create.errors.includes("Pick the day and time."));
 });
 
 test("the game changes who may call a route (access probe) -> generation FAILS", () => {

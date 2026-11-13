@@ -52,7 +52,7 @@ test("HAND-OVER: every live step, for the organizer, the Host and the limited AI
         // what reached the game: reads only (the summary), never a write, never a live or payment route
         const sent = spy.slice(before);
         assert.ok(sent.length > 0 && sent.every((c) => c.method === "GET"), `${who} ${step}: ${JSON.stringify(sent)}`);
-        assert.ok(sent.every((c) => !/\/(control|claim|claims|call|draw|start|pause|resume|stop|settle|checkout|payments|paylink|publish)(\/|$)/.test(c.path)), JSON.stringify(sent));
+        assert.ok(sent.every((c) => !/\/(control|claim|claims|call|draw|start|pause|resume|stop|settle|override|rehearsal|rehearsalclose|checkout|payments|paylink|publish)(\/|$)/.test(c.path)), JSON.stringify(sent));
         assert.ok(r.json.allowed_next_actions.some((n) => n.id === "live_handover" || n.action === "live_handover" || JSON.stringify(n).includes("live_handover")), "the hand-over stays on offer");
       }
     }
@@ -99,7 +99,7 @@ test("NO LIVE ACTION, NO PAYMENT: across every call this suite made (and a sweep
   const writes = sent.filter((c) => c.method !== "GET");
   assert.ok(writes.length > 0, "the sweep did reach the game with some approved writes");
   assert.ok(writes.every((c) => /\/(announce|prizegiven|settings|clone)$|^\/api\/z$/.test(c.path)), `unexpected writes: ${JSON.stringify(writes)}`);
-  const LIVE = /\/(control|claim|claims|call|draw|start|pause|resume|stop|settle|bogey|checkout|payments|publish|forget|roster|paylink)(\/|$)|\/api\/(checkout|payments|credit|proforma)/;
+  const LIVE = /\/(control|claim|claims|call|draw|start|pause|resume|stop|settle|override|rehearsal|rehearsalclose|bogey|checkout|payments|publish|forget|roster|paylink)(\/|$)|\/api\/(checkout|payments|credit|proforma)/;
   assert.deepEqual(sent.filter((c) => LIVE.test(c.path) && !(c.method === "GET" && /control\/request$/.test(c.path))), [], "a live-action, payment or publish route was reached");
 });
 
