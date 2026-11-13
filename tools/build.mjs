@@ -3,6 +3,7 @@
 // for example: a route the adapter uses is gone, an action is allowed for a role the game refuses, an enum no longer matches the game.
 import { fingerprintRoute, extractGlobals, extractBlock, statusStrings, normalize, extractRouteInventory, canonicalPattern } from "../games/tambola/extract.mjs";
 import { limits, doNotGlobal, errorCatalog, envelopeFields } from "./global-content.mjs";
+import * as lifecycleDefault from "../games/tambola/lifecycle.mjs";
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 /** The owner writes "the system", never "we": the game's own sentences are carried over word for word except for that. */
@@ -22,7 +23,7 @@ export function resolve(value, vars, where = "") {
   return value;
 }
 
-export function buildRegistry({ adapter, content, sources, facts, probe }) {
+export function buildRegistry({ adapter, content, lifecycle = lifecycleDefault, sources, facts, probe }) {
   const gid = adapter.id;
   const globals = extractGlobals(sources);
   const problems = [];
@@ -138,7 +139,7 @@ export function buildRegistry({ adapter, content, sources, facts, probe }) {
       else if (!byId[id].roles.includes(role)) fail(`state ${st}: action ${id} is listed for ${role} but the action is not for that role`);
     }
   }
-  for (const a of actions) if (a.id !== "check_key" && !Object.values(adapter.stateActions).some((per) => Object.values(per).some((ids) => ids.includes(a.id)))) fail(`action ${a.id} can never be reached from any state`);
+  for (const a of actions) if (a.id !== "check_key" && !Object.values(adapter.stateActions).some((per) => Object.values(per).some((ids) => ids.includes(a.id))) && !Object.values(lifecycle.alwaysActions).some((ids) => ids.includes(a.id))) fail(`action ${a.id} can never be reached from any state`);
   for (const a of actions) for (const s of a.enforce_states ?? []) { /* paid-only steps are listed under scheduled etc. */ void s; }
 
   // ---------------------------------------------------------------- facts text, conflicts, lists
@@ -180,22 +181,99 @@ export function buildRegistry({ adapter, content, sources, facts, probe }) {
   for (const a of actions) for (const [f, p] of Object.entries(a.inputs.properties ?? {})) if (p.ask) vars[`ask:${a.id}.${f}`] = p.ask;
 
   // ---------------------------------------------------------------- playbooks (every step must name a real action the role may use)
-  const playbooks = content.playbooks.map((pb) => {
+  const lifecycleIds = new Set(lifecycle.lifecyclePlaybooks.map((p) => p.id));
+  const playbooks = [...content.playbooks, ...lifecycle.lifecyclePlaybooks].map((pb) => {
     const steps = pb.steps.map((s) => {
+      const who = s.by ?? pb.who;
       if (s.action) {
         const a = byId[s.action];
         if (!a) fail(`playbook ${pb.id} step ${s.n}: unknown action ${s.action}`);
-        else if (!a.roles.includes(pb.who) && !(pb.who === "host" && s.action === "check_key")) fail(`playbook ${pb.id} step ${s.n}: ${s.action} is not allowed for ${pb.who}`);
-      }
+        else if (!a.roles.includes(who) && !(who === "host" && s.action === "check_key")) fail(`playbook ${pb.id} step ${s.n}: ${s.action} is not allowed for ${who}`);
+      } else if (s.by && s.by !== "human" && s.by !== "system") fail(`playbook ${pb.id} step ${s.n}: a step by the ${s.by} needs an action`);
+      if (s.by && s.action && (s.by === "human" || s.by === "system")) fail(`playbook ${pb.id} step ${s.n}: a ${s.by} step has no action`);
+      if (pb.lifecycle && !lifecycle.stages[pb.lifecycle]?.some((x) => x.id === s.stage)) fail(`playbook ${pb.id} step ${s.n}: unknown stage ${s.stage}`);
       return resolve(s, vars, `playbook ${pb.id} step ${s.n}`);
     });
+    for (const r of pb.related ?? []) if (![...content.playbooks.map((p) => p.id), ...lifecycleIds].includes(r)) fail(`playbook ${pb.id}: related playbook ${r} does not exist`);
     pb.steps.forEach((s, i) => { if (s.n !== i + 1) fail(`playbook ${pb.id}: step numbers must run 1,2,3 (found ${s.n} at position ${i + 1})`); });
-    return { id: pb.id, title: pb.title, who: pb.who, goal: pb.goal, steps };
+    return { id: pb.id, title: pb.title, who: pb.who, goal: pb.goal, ...(pb.lifecycle ? { lifecycle: pb.lifecycle, related: pb.related ?? [] } : {}), steps };
   });
   const catalogCodes = new Set(errorCatalog.map((e) => e.code));
   for (const pb of playbooks) for (const s of pb.steps) for (const e of s.on_error) if (!catalogCodes.has(e.code)) fail(`playbook ${pb.id} step ${s.n}: error code ${e.code} is not in the error catalog`);
 
   const faq = content.faq.map((f) => ({ q: f.q, a: resolve(f.a, vars, `faq "${f.q}"`), from: f.from }));
+
+  // ---------------------------------------------------------------- lifecycle: state machine, coverage matrix, FAQ
+  const lc = lifecycle;
+  const rolesOf = (by) => (Array.isArray(by) ? by : [by]);
+  const offered = (id, role) => Object.values(adapter.stateActions).some((per) => (per[role] ?? []).includes(id)) || (lc.alwaysActions[role] ?? []).includes(id);
+  for (const [role, ids] of Object.entries(lc.alwaysActions)) for (const id of ids) { if (!byId[id]) fail(`lifecycle: always-action ${id} is unknown`); else if (!byId[id].roles.includes(role)) fail(`lifecycle: always-action ${id} is not for ${role}`); }
+  for (const st of Object.keys(adapter.states)) if (!lc.stateMachine[st]) fail(`lifecycle: state ${st} has no state machine entry`);
+  for (const st of Object.keys(lc.stateMachine)) if (!(st in adapter.states)) fail(`lifecycle: state machine has unknown state ${st}`);
+  for (const [st, sm] of Object.entries(lc.stateMachine)) {
+    if (!sm.transitions.length) fail(`lifecycle: state ${st} has no transitions`);
+    if (!lc.stageOfState[st]) fail(`lifecycle: state ${st} has no stage`);
+    for (const t of sm.transitions) {
+      if (!(t.to in adapter.states)) fail(`lifecycle: ${st} -> ${t.to}: unknown state`);
+      if (/^(human|system): /.test(t.via)) { if (!t.via.startsWith(t.by + ":")) fail(`lifecycle: ${st} -> ${t.to}: "${t.via}" must be by ${t.via.split(":")[0]}`); continue; }
+      if (!byId[t.via]) { fail(`lifecycle: ${st} -> ${t.to}: unknown action ${t.via}`); continue; }
+      for (const r of rolesOf(t.by)) {
+        if (!byId[t.via].roles.includes(r)) fail(`lifecycle: ${st}: ${t.via} is not an action of the ${r}`);
+        else if (!(adapter.stateActions[st]?.[r] ?? []).includes(t.via) && !(lc.alwaysActions[r] ?? []).includes(t.via)) fail(`lifecycle: ${st}: ${t.via} is not offered to the ${r} in that state (stateActions)`);
+      }
+    }
+    for (const role of ["organizer", "host"]) for (const id of adapter.stateActions[st]?.[role] ?? []) if (byId[id]?.kind === "write" && !sm.transitions.some((t) => t.via === id && rolesOf(t.by).includes(role))) fail(`lifecycle: state ${st}: the ${role} may call the write action ${id} but the state machine does not say what it does`);
+  }
+  const decisionIds = new Set(Object.keys(lc.decisions));
+  const usedDecision = new Set();
+  const inventoryRoutes = new Set(inventory.exact);
+  const routeExists = (r) => {
+    const m = String(r).match(/^([A-Z]+) (\/\S+)$/); if (!m) return false;
+    const act = m[2].match(/^\/api\/z\/\{id\}\/([a-z-]+)$/);
+    if (act) return globals.action_list.includes(act[1]);
+    return inventoryRoutes.has(r) || sources.worker.includes(`"${m[2]}"`);
+  };
+  const rowIds = new Set(); const rowsPerStage = {};
+  for (const row of lc.matrix) {
+    const where = `lifecycle row ${row.id}`;
+    if (rowIds.has(row.id)) fail(`${where}: duplicate id`); rowIds.add(row.id);
+    if (!lc.stages[row.lifecycle]?.some((x) => x.id === row.stage)) fail(`${where}: unknown stage ${row.lifecycle}/${row.stage}`);
+    (rowsPerStage[row.lifecycle + "/" + row.stage] ??= []).push(row.id);
+    if (!(row.status in lc.lifecycleStatuses)) fail(`${where}: unknown status ${row.status}`);
+    if (row.status === "READY") {
+      if (row.action) {
+        const a = byId[row.action];
+        if (!a) fail(`${where}: unknown action ${row.action}`);
+        else for (const r of row.roles.filter((x) => x === "organizer" || x === "host")) { if (!a.roles.includes(r)) fail(`${where}: ${row.action} is not an action of the ${r}`); else if (row.action !== "check_key" && !offered(row.action, r)) fail(`${where}: ${row.action} is never offered to the ${r} in any state`); }
+      } else if (!row.via) fail(`${where}: READY needs an action or a via`);
+    } else if (row.action) fail(`${where}: only READY rows have an action`);
+    if (row.status === "GAP") { if (!["gateway_only", "game_change"].includes(row.solve)) fail(`${where}: a GAP needs solve = gateway_only or game_change`); if (!row.decision) fail(`${where}: a GAP needs a decision id`); }
+    if (row.decision) { if (!decisionIds.has(row.decision)) fail(`${where}: unknown decision ${row.decision}`); usedDecision.add(row.decision); }
+    if (row.game_route && !routeExists(row.game_route)) fail(`${where}: the game has no route ${row.game_route} (the matrix says it has)`);
+    if (row.verify) {
+      const r = adapter.routes[row.verify.route];
+      if (!r) fail(`${where}: verify names unknown route ${row.verify.route}`);
+      else { const text = extractBlock(sources[r.file], r.start, { back: r.back ?? 0 }).text; for (const w of row.verify.contains) if (!text.includes(w)) fail(`${where}: the game's ${row.verify.route} route no longer mentions "${w}"`); }
+    }
+  }
+  for (const [l, list] of Object.entries(lc.stages)) for (const sg of list) if (!rowsPerStage[l + "/" + sg.id]) fail(`lifecycle: stage ${l}/${sg.id} has no row in the matrix`);
+  for (const a of actions) if (!lc.matrix.some((r) => r.action === a.id)) fail(`lifecycle: action ${a.id} is in no row of the coverage matrix`);
+  for (const d of decisionIds) if (!usedDecision.has(d)) fail(`lifecycle: decision ${d} is used by no row`);
+  const matrixSteps = new Set(lc.matrix.filter((r) => r.action).map((r) => `${r.lifecycle}|${r.stage}|${r.action}`));
+  for (const pb of lc.lifecyclePlaybooks) for (const s of pb.steps) if (s.action && s.action !== "check_key" && !matrixSteps.has(`${pb.lifecycle}|${s.stage}|${s.action}`)) fail(`playbook ${pb.id} step ${s.n}: ${s.action} at stage ${s.stage} is not in the coverage matrix for that lifecycle and stage`);
+
+  const faqStage = lc.lifecycleFaq.map((f) => { if (!lc.stages[f.lifecycle]?.some((x) => x.id === f.stage)) fail(`lifecycle FAQ "${f.q}": unknown stage ${f.lifecycle}/${f.stage}`); return { ...f, a: resolve(f.a, vars, `lifecycle faq "${f.q}"`) }; });
+  for (const [l, list] of Object.entries(lc.stages)) for (const sg of list) if (!faqStage.some((f) => f.lifecycle === l && f.stage === sg.id)) fail(`lifecycle: stage ${l}/${sg.id} has no FAQ entry`);
+  const matrixOut = lc.matrix.map((row) => ({ ...resolve(row, vars, `lifecycle row ${row.id}`), routes: row.action ? byId[row.action]?.game_calls.map((c) => `${c.method} ${c.path}`) ?? [] : row.game_route ? [row.game_route] : [] }));
+  const count = (f) => matrixOut.filter(f).length;
+  const lifecycleOut = {
+    statuses: lc.lifecycleStatuses, stages: lc.stages, stage_of_state: lc.stageOfState, always_actions: lc.alwaysActions,
+    state_machine: resolve(lc.stateMachine, vars, "lifecycle.state_machine"), matrix: matrixOut,
+    decisions: Object.fromEntries([...usedDecision].sort((x, y) => Number(x.slice(1)) - Number(y.slice(1))).map((d) => [d, lc.decisions[d]])),
+    summary: Object.fromEntries(Object.keys(lc.stages).map((l) => [l, Object.fromEntries(Object.keys(lc.lifecycleStatuses).map((st) => [st, count((r) => r.lifecycle === l && r.status === st)]))])),
+    gap_summary: { gateway_only: matrixOut.filter((r) => r.status === "GAP" && r.solve === "gateway_only").map((r) => r.id), game_change: matrixOut.filter((r) => r.status === "GAP" && r.solve === "game_change").map((r) => r.id) },
+    faq: faqStage, playbook_ids: lc.lifecyclePlaybooks.map((p) => p.id),
+  };
 
   if (problems.length) throw Object.assign(new Error("GENERATION FAILED:\n - " + problems.join("\n - ")), { problems });
 
@@ -211,7 +289,7 @@ export function buildRegistry({ adapter, content, sources, facts, probe }) {
     do_not: [...content.doNot], do_not_by_state: content.doNotByState,
     game_rules: { ...globals, inventory: classified, status_strings: statuses, constants: { max_invites_per_person: facts.max_invites_per_person, max_rounds: facts.max_rounds, demo_cap: facts.demo_cap, max_drafts: facts.max_drafts, draft_days: facts.draft_days, max_ahead_days: facts.max_ahead_days, paylink_ttl_days: facts.paylink_ttl_days, free_cap: facts.free_cap, grace_rounds: facts.grace_rounds, cohost_limit_default: facts.cohost_limit_default, gst_on: facts.gst_on, payer_roles: facts.payer_roles }, packs, prize_houses: facts.prize_houses, invite_categories: facts.invite_categories },
     facts: facts.facts.map((f) => ({ ...f, say: plain(f.say) })), fact_rules: facts.fact_rules, fact_conflicts: detected.map((c) => ({ ...c, decision: content.knownFactConflicts.find((k) => key(k) === key(c)).decision })),
-    playbooks, faq,
+    playbooks, faq, lifecycle: lifecycleOut,
   };
   return { schema_version: 1, generator_version: GENERATOR_VERSION, api_base: "/api/ai/v1", limits, do_not_global: doNotGlobal, error_catalog: errorCatalog, envelope_fields: envelopeFields, games: { [gid]: game } };
 }

@@ -208,8 +208,12 @@
       "On failure: code, message, retryable, recovery[], details."
     ],
     [
-      "say_to_organizer",
-      "One plain sentence to tell the organizer."
+      "say_to_organizer, say_to_host",
+      "One plain sentence to tell the organizer (say_to_host: the same sentence, only when the key is a host key)."
+    ],
+    [
+      "lifecycle",
+      "Where the game stands in its whole life: the stage, whether the state is final, what may happen next (a step by this API, by a person or by the system) and the lifecycle playbooks to follow."
     ],
     [
       "allowed_next_actions",
@@ -305,6 +309,7 @@
             "payment_status",
             "cancel_game_preview",
             "cancel_game",
+            "clone_game",
             "list_games"
           ],
           "host": [
@@ -320,7 +325,8 @@
             "share_payment_link",
             "payment_status",
             "cancel_game_preview",
-            "cancel_game"
+            "cancel_game",
+            "clone_game"
           ],
           "host": [
             "game_status"
@@ -337,6 +343,7 @@
             "request_game_control",
             "cancel_game_preview",
             "cancel_game",
+            "clone_game",
             "game_timeline"
           ],
           "host": [
@@ -357,6 +364,7 @@
             "mark_prize_given",
             "request_game_control",
             "list_game_control_requests",
+            "clone_game",
             "game_timeline"
           ],
           "host": [
@@ -378,6 +386,7 @@
             "mark_prize_given",
             "report_link_status",
             "game_timeline",
+            "clone_game",
             "erase_guest_data"
           ],
           "host": [
@@ -394,6 +403,7 @@
             "game_status",
             "cancel_game_preview",
             "erase_guest_data",
+            "clone_game",
             "list_games",
             "create_game"
           ],
@@ -404,6 +414,7 @@
         "did_not_start": {
           "organizer": [
             "game_status",
+            "clone_game",
             "list_games",
             "create_game"
           ],
@@ -1068,6 +1079,70 @@
             "host_console": 200,
             "game_ai_key": 403,
             "other_organizer": 403
+          }
+        },
+        "clone": {
+          "method": "POST",
+          "path": "/api/z/{game_id}/clone",
+          "source": {
+            "file": "worker",
+            "start": "action === \"clone\" && req.method === \"POST\""
+          },
+          "fingerprint": "722d6c68340e884f",
+          "lines": 4,
+          "auth": [
+            "can(person: organizer or console Host, never an AI key)",
+            "deny(a)"
+          ],
+          "statuses": [],
+          "errors": [],
+          "codes": [],
+          "body_fields": [],
+          "observed_access": {
+            "anon": 403,
+            "organizer": 200,
+            "host_link": 403,
+            "host_console": 200,
+            "game_ai_key": 403,
+            "other_organizer": 403
+          }
+        },
+        "team_retire": {
+          "method": "POST",
+          "path": "/api/org/team/retire",
+          "source": {
+            "file": "worker",
+            "start": "req.method === \"POST\" && p === \"/api/org/team/retire\""
+          },
+          "fingerprint": "38afae0e90cfc330",
+          "lines": 14,
+          "auth": [
+            "deny(a)",
+            "kind is not host",
+            "kind is not master",
+            "needs a signed-in account"
+          ],
+          "statuses": [
+            400,
+            404,
+            409
+          ],
+          "errors": [
+            "Pick a person from the list.",
+            "That is the key you are using right now.",
+            "That person is not on your team."
+          ],
+          "codes": [],
+          "body_fields": [
+            "id"
+          ],
+          "observed_access": {
+            "anon": 403,
+            "organizer": 200,
+            "host_link": 403,
+            "host_console": 403,
+            "game_ai_key": 403,
+            "other_organizer": 404
           }
         }
       },
@@ -2698,6 +2773,165 @@
               "path": "/api/z/{game_id}/erase"
             }
           ]
+        },
+        {
+          "id": "clone_game",
+          "title": "Make a new draft like this game (run it again)",
+          "common": "clone_game",
+          "kind": "write",
+          "roles": [
+            "organizer"
+          ],
+          "summary": "Makes a NEW free draft with the same settings and prizes as an existing game (also an ended or cancelled one). Payment, guests, hosts and the date are never copied: give a new start time now, or the draft waits ('start pending') until you set one. The guest list is never copied by this API.",
+          "calls": [
+            "schedule",
+            "summary",
+            "clone"
+          ],
+          "inputs": {
+            "type": "object",
+            "properties": {
+              "game_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{4,40}$",
+                "ask": "Which game should the new one be like? (the game id of the earlier game)"
+              },
+              "start_at": {
+                "type": "string",
+                "format": "date-time",
+                "ask": "Optional: when should the NEW game start? (include the time zone). Leave it out and the draft waits until you set a start time."
+              }
+            },
+            "required": [
+              "game_id"
+            ]
+          },
+          "example": {
+            "game_id": "{{game_id}}",
+            "start_at": "{{start_at}}"
+          },
+          "output": {
+            "id": true,
+            "status": true,
+            "startsAtIST": true,
+            "startMs": true,
+            "startRound": true,
+            "callSeconds": true,
+            "limit": true,
+            "whoCanJoin": true,
+            "tickets": true,
+            "ties": true,
+            "rounds": true,
+            "rewards": [
+              {
+                "pattern": true,
+                "scope": true,
+                "ordinal": true,
+                "text": "text"
+              }
+            ],
+            "invites": {
+              "on": true,
+              "per": true,
+              "cats": true
+            },
+            "participants": true,
+            "paid": true,
+            "payment": {
+              "status": true,
+              "paidBy": true,
+              "paidMs": true
+            },
+            "pack": true,
+            "priceInr": true,
+            "payUntil": true,
+            "erasureMs": true,
+            "gameMinutes": true,
+            "name": "text",
+            "cancelled": true,
+            "didNotStart": true,
+            "waitingFor": true,
+            "startPending": true,
+            "links": {
+              "console": true,
+              "guest": true,
+              "bigScreen": true
+            },
+            "cloned_from": true,
+            "needs_start_time": true,
+            "copied": true
+          },
+          "produces": "draft",
+          "idempotency": "recommended",
+          "ai_forbidden_exception": "Owner decision D14: the organizer's own key may make a new draft like an earlier game (never with the guest list). The game itself refuses an AI work key.",
+          "do_not": [
+            "The new game has a NEW game id (in `game_id` of the answer). Use that id from now on, not the old one.",
+            "If `needs_start_time` is true the draft cannot be paid yet: ask for a start time and call change_settings with start_at."
+          ],
+          "game_calls": [
+            {
+              "call": "schedule",
+              "method": "GET",
+              "path": "/api/z/schedule"
+            },
+            {
+              "call": "summary",
+              "method": "GET",
+              "path": "/api/z/{game_id}/summary"
+            },
+            {
+              "call": "clone",
+              "method": "POST",
+              "path": "/api/z/{game_id}/clone"
+            }
+          ]
+        },
+        {
+          "id": "retire_team_member",
+          "title": "Retire a Host or Co-host",
+          "common": "retire_team_member",
+          "kind": "write",
+          "roles": [
+            "organizer"
+          ],
+          "summary": "Retires one Host or Co-host so their key stops working at once (a Co-host's name and number are erased). Use the member id from team_overview. A retired Host key cannot be brought back; the organizer adds a new Host in the console.",
+          "calls": [
+            "team_retire"
+          ],
+          "inputs": {
+            "type": "object",
+            "properties": {
+              "team_ref": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{10}$",
+                "ask": "Which team member should be retired? (the member id from team_overview)"
+              }
+            },
+            "required": [
+              "team_ref"
+            ]
+          },
+          "example": {
+            "team_ref": "0123456789"
+          },
+          "confirm": {
+            "phrase": "RETIRE TEAM MEMBER {team_ref}",
+            "why": "A retired key stops working at once and cannot be brought back."
+          },
+          "output": {
+            "ok": true,
+            "revoked": true
+          },
+          "idempotency": "required",
+          "ai_forbidden_exception": "Owner decision D13: the organizer's own key may retire a team member, only after the person's typed confirmation.",
+          "do_not": [],
+          "game_calls": [
+            {
+              "call": "team_retire",
+              "method": "POST",
+              "path": "/api/org/team/retire"
+            }
+          ]
         }
       ],
       "common_actions": [
@@ -2733,6 +2967,13 @@
           "support": "api",
           "actions": [
             "check_key"
+          ]
+        },
+        {
+          "common": "clone_game",
+          "support": "api",
+          "actions": [
+            "clone_game"
           ]
         },
         {
@@ -2862,6 +3103,13 @@
           "support": "api",
           "actions": [
             "game_results"
+          ]
+        },
+        {
+          "common": "retire_team_member",
+          "support": "api",
+          "actions": [
+            "retire_team_member"
           ]
         },
         {
@@ -3039,7 +3287,7 @@
             "POST /api/org/host/link": "account, keys, hosts and co-hosts: the organizer's console (they need personal data)",
             "POST /api/org/keys/revoke": "account, keys, hosts and co-hosts: the organizer's console (they need personal data)",
             "POST /api/org/role/accept": "account, keys, hosts and co-hosts: the organizer's console (they need personal data)",
-            "POST /api/org/team/retire": "account, keys, hosts and co-hosts: the organizer's console (they need personal data)",
+            "POST /api/org/team/retire": "used",
             "POST /api/payments/paytest": "payments are never made by the AI",
             "POST /api/payments/test": "payments are never made by the AI",
             "POST /api/payments/verify": "payments are never made by the AI",
@@ -3099,8 +3347,8 @@
             "cohost": "Co-host header",
             "cancel-preview": "used",
             "cancel": "used",
-            "reopen": "moves a cancelled paid game: credit rules, later",
-            "clone": "later (phase 2)",
+            "reopen": "moves a cancelled paid game: credit rules, owner decision D17",
+            "clone": "used",
             "leave": "guest's own right",
             "datareq": "guest's own right"
           }
@@ -3768,6 +4016,951 @@
               "on_error": []
             }
           ]
+        },
+        {
+          "id": "game_lifecycle",
+          "title": "One game from first idea to erased data",
+          "who": "organizer",
+          "goal": "The whole life of one game, with who does what: the organizer's AI, the Host's AI, a person, or the system. Each step names the stage it belongs to.",
+          "lifecycle": "game",
+          "related": [
+            "organizer_lifecycle",
+            "host_lifecycle",
+            "organizer_create_and_share_payment",
+            "host_runs_the_game"
+          ],
+          "steps": [
+            {
+              "n": 1,
+              "stage": "create",
+              "by": "organizer",
+              "title": "Check the organizer key",
+              "action": "check_key",
+              "ask": [],
+              "say": "I will first check that your key works.",
+              "expect": "role = organizer.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 2,
+              "stage": "create",
+              "by": "organizer",
+              "title": "Check the start time",
+              "action": "plan_start_time",
+              "ask": [
+                "On which date and at what time should the game start? (include the time zone, for example 2026-12-05T16:00:00+05:30)"
+              ],
+              "say": "Check the time before saving.",
+              "expect": "ok = true and startsAtIST.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 3,
+              "stage": "create",
+              "by": "organizer",
+              "title": "Create the draft",
+              "action": "create_game",
+              "ask": [
+                "What should the game be called? (this is shown to the guests)",
+                "At most how many people will play? (the price depends on this: see the price list in the FAQ)",
+                "How fast should numbers be called: 6 seconds (fast), 9 (normal, recommended), 12 (relaxed) or 15 (slow)?",
+                "Should each person get 1 ticket or 2 tickets?",
+                "How many rounds (1 to 5)?"
+              ],
+              "say": "Save a free draft. Nobody can see it and nothing is paid.",
+              "expect": "state = draft and a game_id. Keep the game_id.",
+              "on_error": [
+                {
+                  "code": "start_time_not_allowed",
+                  "do": "Ask for a start time in the future and at most 30 days ahead."
+                },
+                {
+                  "code": "game_refused",
+                  "do": "Tell the organizer the message. At most 10 drafts can exist at a time."
+                }
+              ],
+              "do_not": []
+            },
+            {
+              "n": 4,
+              "stage": "configure",
+              "by": "organizer",
+              "title": "Set the prizes and other settings",
+              "action": "change_settings",
+              "ask": [
+                "What is each prize? (a short description of the item, never a person's name or number)"
+              ],
+              "say": "Ask which prize types they want and what each prize is. Send EVERY prize in one call: the list replaces the old one.",
+              "expect": "The summary shows the prizes.",
+              "on_error": [
+                {
+                  "code": "personal_data_refused",
+                  "do": "Remove the name, number or link from the prize text."
+                }
+              ],
+              "do_not": []
+            },
+            {
+              "n": 5,
+              "stage": "invite",
+              "by": "organizer",
+              "title": "Guest invitations (optional)",
+              "action": "set_guest_invites",
+              "ask": [
+                "Should guests be allowed to invite other people?",
+                "How many people may each guest invite?",
+                "Which kinds of guests may be invited?"
+              ],
+              "say": "Ask only if the organizer wants guests to invite colleagues or family.",
+              "expect": "invites shows on/off, how many each, and the kinds.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 6,
+              "stage": "invite",
+              "by": "organizer",
+              "title": "Read it back and find the guest link",
+              "action": "game_status",
+              "ask": [],
+              "say": "Read name, start time (Indian time), size, prizes and the price to the organizer. The guest link is links.guest. Guests join with it on their phones.",
+              "expect": "state = draft; priceInr shows the price.",
+              "on_error": [],
+              "do_not": [
+                "Never type or save the guests' names or numbers: the organizer loads guests in their console."
+              ]
+            },
+            {
+              "n": 7,
+              "stage": "payment",
+              "by": "organizer",
+              "title": "Create the payment link",
+              "action": "create_payment_link",
+              "ask": [],
+              "say": "Ask for permission. Then ask the organizer to type the exact sentence shown.",
+              "expect": "result.payment_link_url.",
+              "on_error": [
+                {
+                  "code": "confirmation_required",
+                  "do": "Ask the organizer to type the sentence in confirm_phrase. Then repeat the call with the confirm field."
+                },
+                {
+                  "code": "idempotency_key_required",
+                  "do": "Repeat with an Idempotency-Key header."
+                }
+              ],
+              "do_not": []
+            },
+            {
+              "n": 8,
+              "stage": "payment",
+              "by": "organizer",
+              "title": "Prepare the message for the payer",
+              "action": "share_payment_link",
+              "ask": [],
+              "say": "Give the organizer the message to copy. The system sends nothing.",
+              "expect": "result.message_to_copy.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 9,
+              "stage": "payment",
+              "by": "human",
+              "title": "A person pays on the payment page",
+              "action": null,
+              "ask": [],
+              "say": "Tell the organizer: a person (for example finance) opens the link and pays on the payment page. The AI never pays and never asks for card, bank or UPI details.",
+              "expect": "The payment is made by a person.",
+              "on_error": [],
+              "do_not": [],
+              "key": "pay"
+            },
+            {
+              "n": 10,
+              "stage": "payment",
+              "by": "organizer",
+              "title": "Check the payment",
+              "action": "payment_status",
+              "ask": [],
+              "say": "Check when the organizer says it was paid.",
+              "expect": "paid = true and state = scheduled.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 11,
+              "stage": "ready",
+              "by": "organizer",
+              "title": "See that the game is scheduled",
+              "action": "game_status",
+              "ask": [],
+              "say": "The game is paid and starts by itself at the start time. Cancelling is possible until then (cancel_game_preview, then cancel_game).",
+              "expect": "state = scheduled.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 12,
+              "stage": "start",
+              "by": "host",
+              "title": "The Host checks the host key",
+              "action": "check_key",
+              "ask": [],
+              "say": "Check the host key first.",
+              "expect": "role = host.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 13,
+              "stage": "start",
+              "by": "host",
+              "title": "The Host opens the game",
+              "action": "game_status",
+              "ask": [
+                "Which game? (the game id the system gave when it was created)"
+              ],
+              "say": "Ask the Host for the game id the organizer gave. Read the state and start time back.",
+              "expect": "state and start time.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 14,
+              "stage": "start",
+              "by": "host",
+              "title": "The Host sees who has joined",
+              "action": "list_guests",
+              "ask": [],
+              "say": "Show how many guests have joined (ticket numbers only).",
+              "expect": "total and cap.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 15,
+              "stage": "start",
+              "by": "host",
+              "title": "The Host messages the guests",
+              "action": "announce",
+              "ask": [
+                "What should the message say? (no links, no names or numbers)"
+              ],
+              "say": "One short message, no links, no personal data.",
+              "expect": "result.sent.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 16,
+              "stage": "start",
+              "by": "system",
+              "title": "The game starts by itself",
+              "action": null,
+              "ask": [],
+              "say": "There is no start button. The game starts at its start time.",
+              "expect": "state = running after the start time.",
+              "on_error": [],
+              "do_not": [],
+              "key": "start"
+            },
+            {
+              "n": 17,
+              "stage": "live",
+              "by": "system",
+              "title": "The software calls the numbers",
+              "action": null,
+              "ask": [],
+              "say": "Numbers come from a public random source and winners from the guests' phones. Nobody can call numbers or claim for anyone.",
+              "expect": "Nothing to call.",
+              "on_error": [],
+              "do_not": [],
+              "key": "play"
+            },
+            {
+              "n": 18,
+              "stage": "live",
+              "by": "host",
+              "title": "The Host asks for a pause",
+              "action": "request_game_control",
+              "ask": [
+                "Pause, resume or stop the game?"
+              ],
+              "say": "This only files a request.",
+              "expect": "result.message says the organizer must approve.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 19,
+              "stage": "live",
+              "by": "human",
+              "title": "The organizer approves in their own console",
+              "action": null,
+              "ask": [],
+              "say": "Tell the organizer: approve or ignore the request in your console. Only your browser can sign it.",
+              "expect": "Nothing to call.",
+              "on_error": [],
+              "do_not": [],
+              "key": "approve"
+            },
+            {
+              "n": 20,
+              "stage": "live",
+              "by": "organizer",
+              "title": "The organizer sees the open request",
+              "action": "list_game_control_requests",
+              "ask": [],
+              "say": "Show the request that is waiting.",
+              "expect": "requests lists it until the organizer decides.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 21,
+              "stage": "live",
+              "by": "host",
+              "title": "The Host reads the results",
+              "action": "game_results",
+              "ask": [],
+              "say": "Winners appear by themselves when the guests' phones agree.",
+              "expect": "results list (ticket level).",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 22,
+              "stage": "finish",
+              "by": "system",
+              "title": "The game ends by itself",
+              "action": null,
+              "ask": [],
+              "say": "The game is over when its numbers and prizes are done, or when the organizer approves a stop.",
+              "expect": "state = ended.",
+              "on_error": [],
+              "do_not": [],
+              "key": "end"
+            },
+            {
+              "n": 23,
+              "stage": "finish",
+              "by": "host",
+              "title": "The Host lists the prizes",
+              "action": "list_prizes",
+              "ask": [],
+              "say": "List won prizes by ticket number. The organizer sees the winners' names in the console.",
+              "expect": "prizes with seat numbers and given flags.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 24,
+              "stage": "finish",
+              "by": "host",
+              "title": "The Host ticks a prize as given",
+              "action": "mark_prize_given",
+              "ask": [
+                "Has it been handed over?"
+              ],
+              "say": "Tick only after the prize was really handed over.",
+              "expect": "ok = true.",
+              "on_error": [
+                {
+                  "code": "game_refused",
+                  "do": "Read the message: nobody has won that prize yet, or the guest was removed."
+                }
+              ],
+              "do_not": []
+            },
+            {
+              "n": 25,
+              "stage": "post_game",
+              "by": "organizer",
+              "title": "Is the report ready?",
+              "action": "report_link_status",
+              "ask": [],
+              "say": "The report link goes to the organizer's e-mail; it is never shown here.",
+              "expect": "ready and sent.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 26,
+              "stage": "post_game",
+              "by": "organizer",
+              "title": "When is the data erased?",
+              "action": "game_timeline",
+              "ask": [],
+              "say": "Say when guest data is erased (within 24 hours of the end).",
+              "expect": "end and erase times.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 27,
+              "stage": "close",
+              "by": "organizer",
+              "title": "Erase guest data now (optional)",
+              "action": "erase_guest_data",
+              "ask": [],
+              "say": "Only if the organizer asks: the system erases guest data by itself within 24 hours. Then ask them to type the sentence shown.",
+              "expect": "erased = true.",
+              "on_error": [],
+              "do_not": [
+                "Do not offer to erase unless the organizer asks."
+              ]
+            },
+            {
+              "n": 28,
+              "stage": "rerun",
+              "by": "organizer",
+              "title": "Run it again",
+              "action": "clone_game",
+              "ask": [
+                "Optional: when should the NEW game start? (include the time zone). Leave it out and the draft waits until you set a start time."
+              ],
+              "say": "A new draft like this game, with a new game id. The date is not copied and the guest list is not copied.",
+              "expect": "state = draft and a new game_id. If needs_start_time is true, ask for the start time and use change_settings.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 29,
+              "stage": "status_audit",
+              "by": "organizer",
+              "title": "Read the new draft",
+              "action": "game_status",
+              "ask": [],
+              "say": "Every answer of the API says where the game stands; the organizer can always ask where the game stands.",
+              "expect": "state = draft for the new game.",
+              "on_error": [],
+              "do_not": []
+            }
+          ]
+        },
+        {
+          "id": "organizer_lifecycle",
+          "title": "The organizer from key to cleaned-up account",
+          "who": "organizer",
+          "goal": "How an organizer gets a key, gives it to an AI, manages the team and their games, and cleans up. Steps that need a person say so.",
+          "lifecycle": "organizer",
+          "related": [
+            "game_lifecycle",
+            "host_lifecycle",
+            "organizer_create_and_share_payment"
+          ],
+          "steps": [
+            {
+              "n": 1,
+              "stage": "key_and_signin",
+              "by": "human",
+              "title": "The organizer signs in and gets the organizer key",
+              "action": null,
+              "ask": [],
+              "say": "Tell the organizer: sign in to your console and copy the organizer key (it starts with ctk_). Never paste it anywhere except into this conversation, and never into a link.",
+              "expect": "The organizer has a key.",
+              "on_error": [],
+              "do_not": [
+                "Never ask for the organizer's password or e-mail code."
+              ],
+              "key": "signin"
+            },
+            {
+              "n": 2,
+              "stage": "key_and_signin",
+              "by": "human",
+              "title": "The organizer gives the key to the AI",
+              "action": null,
+              "ask": [],
+              "say": "The organizer pastes the key into the conversation. Anyone who holds it can use it: a retired key stops working at once.",
+              "expect": "You hold the key.",
+              "on_error": [],
+              "do_not": [],
+              "key": "give_key"
+            },
+            {
+              "n": 3,
+              "stage": "key_and_signin",
+              "by": "organizer",
+              "title": "Check the key",
+              "action": "check_key",
+              "ask": [],
+              "say": "I will first check that your key works.",
+              "expect": "role = organizer.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 4,
+              "stage": "team",
+              "by": "organizer",
+              "title": "See the team",
+              "action": "team_overview",
+              "ask": [],
+              "say": "Show how many Hosts and Co-hosts there are and whether each finished set-up. Names are never shown.",
+              "expect": "hosts list with ids.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 5,
+              "stage": "team",
+              "by": "human",
+              "title": "Add a Host (only if needed)",
+              "action": null,
+              "ask": [],
+              "say": "Adding a Host needs the Host's e-mail or mobile number, so the organizer does it in the console (up to 5 Hosts) and gives the Host key to the Host.",
+              "expect": "Nothing to call.",
+              "on_error": [],
+              "do_not": [],
+              "key": "add_host"
+            },
+            {
+              "n": 6,
+              "stage": "games",
+              "by": "organizer",
+              "title": "See the games",
+              "action": "list_games",
+              "ask": [],
+              "say": "Let me see your games.",
+              "expect": "A list (possibly empty).",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 7,
+              "stage": "games",
+              "by": "organizer",
+              "title": "Check a start time",
+              "action": "plan_start_time",
+              "ask": [
+                "On which date and at what time should the game start? (include the time zone, for example 2026-12-05T16:00:00+05:30)"
+              ],
+              "say": "Check the time before saving.",
+              "expect": "ok = true.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 8,
+              "stage": "games",
+              "by": "organizer",
+              "title": "Create a game",
+              "action": "create_game",
+              "ask": [
+                "What should the game be called? (this is shown to the guests)",
+                "At most how many people will play? (the price depends on this: see the price list in the FAQ)"
+              ],
+              "say": "Save a free draft.",
+              "expect": "state = draft.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 9,
+              "stage": "games",
+              "by": "organizer",
+              "title": "Edit the game",
+              "action": "change_settings",
+              "ask": [
+                "What should the game be called?"
+              ],
+              "say": "Change what the organizer asks for. The prize list replaces the old one.",
+              "expect": "The summary shows the change.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 10,
+              "stage": "payments",
+              "by": "organizer",
+              "title": "Look at what a cancellation would do",
+              "action": "cancel_game_preview",
+              "ask": [],
+              "say": "Tell the organizer what happens to a payment: it becomes credit, there are no refunds.",
+              "expect": "canCancel and credit.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 11,
+              "stage": "games",
+              "by": "organizer",
+              "title": "Cancel the game",
+              "action": "cancel_game",
+              "ask": [],
+              "say": "Cancelling cannot be undone. Ask, then ask the organizer to type the sentence shown.",
+              "expect": "cancelled = true.",
+              "on_error": [],
+              "do_not": [
+                "Never cancel unless the organizer clearly asked."
+              ]
+            },
+            {
+              "n": 12,
+              "stage": "data",
+              "by": "organizer",
+              "title": "Erase the guest data",
+              "action": "erase_guest_data",
+              "ask": [],
+              "say": "Erasing cannot be undone. Ask, then ask the organizer to type the sentence shown.",
+              "expect": "erased = true.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 13,
+              "stage": "games",
+              "by": "organizer",
+              "title": "Run it again: clone the game",
+              "action": "clone_game",
+              "ask": [],
+              "say": "A new draft like the cancelled game, with a new game id.",
+              "expect": "state = draft, needs_start_time = true unless a start time was given.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 14,
+              "stage": "payments",
+              "by": "organizer",
+              "title": "Check the payment of the new game",
+              "action": "payment_status",
+              "ask": [],
+              "say": "Nothing is paid yet.",
+              "expect": "paid = false.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 15,
+              "stage": "team",
+              "by": "organizer",
+              "title": "Retire a Host (only if asked)",
+              "action": "retire_team_member",
+              "ask": [
+                "Which team member should be retired? (the member id from team_overview)"
+              ],
+              "say": "The key stops at once. Ask, then ask the organizer to type the sentence shown.",
+              "expect": "revoked = 1.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 16,
+              "stage": "key_care",
+              "by": "human",
+              "title": "Retire or rotate the organizer's own keys (only if asked)",
+              "action": null,
+              "ask": [],
+              "say": "A key must not rotate or revoke itself. The organizer does it in their console.",
+              "expect": "Nothing to call.",
+              "on_error": [],
+              "do_not": [],
+              "key": "key_care"
+            },
+            {
+              "n": 17,
+              "stage": "data",
+              "by": "human",
+              "title": "Close the account (only if the organizer wants it)",
+              "action": null,
+              "ask": [],
+              "say": "Closing deletes the account and every game; payment and invoice records stay because the law requires them. Only the organizer's own sign-in can do it, never an AI.",
+              "expect": "Nothing to call.",
+              "on_error": [],
+              "do_not": [],
+              "key": "close"
+            },
+            {
+              "n": 18,
+              "stage": "support",
+              "by": "human",
+              "title": "Reach a person",
+              "action": null,
+              "ask": [],
+              "say": "Point to the game's Trust page and the console. Answer questions from the FAQ and say 'I do not know that' for the rest.",
+              "expect": "Nothing to call.",
+              "on_error": [],
+              "do_not": [],
+              "key": "help"
+            }
+          ]
+        },
+        {
+          "id": "host_lifecycle",
+          "title": "The Host from first link to retired key",
+          "who": "host",
+          "goal": "How a Host gets a key, helps run one game, and finishes. The software calls numbers and decides winners.",
+          "lifecycle": "host",
+          "related": [
+            "game_lifecycle",
+            "organizer_lifecycle",
+            "host_runs_the_game"
+          ],
+          "steps": [
+            {
+              "n": 1,
+              "stage": "receive",
+              "by": "human",
+              "title": "The organizer adds the Host",
+              "action": null,
+              "ask": [],
+              "say": "The organizer adds the Host in the console (this needs the Host's e-mail or mobile number). The Host opens the one-time link and confirms.",
+              "expect": "The Host has a key (cth_).",
+              "on_error": [],
+              "do_not": [],
+              "key": "host_added"
+            },
+            {
+              "n": 2,
+              "stage": "receive",
+              "by": "host",
+              "title": "Check the host key",
+              "action": "check_key",
+              "ask": [],
+              "say": "Check the host key first.",
+              "expect": "role = host.",
+              "on_error": [
+                {
+                  "code": "key_not_accepted",
+                  "do": "Ask the organizer for a new host key."
+                }
+              ],
+              "do_not": []
+            },
+            {
+              "n": 3,
+              "stage": "assigned",
+              "by": "host",
+              "title": "Open the game",
+              "action": "game_status",
+              "ask": [
+                "Which game? (the game id the system gave when it was created)"
+              ],
+              "say": "Ask the Host for the game id the organizer gave. Read the state and start time back.",
+              "expect": "state and start time.",
+              "on_error": [
+                {
+                  "code": "game_not_found",
+                  "do": "The id is wrong or the game belongs to another organizer. Ask the organizer."
+                }
+              ],
+              "do_not": []
+            },
+            {
+              "n": 4,
+              "stage": "prechecks",
+              "by": "host",
+              "title": "See how many guests have joined",
+              "action": "list_guests",
+              "ask": [],
+              "say": "Show how many guests have joined (ticket numbers only).",
+              "expect": "total and cap.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 5,
+              "stage": "prechecks",
+              "by": "host",
+              "title": "See the timeline",
+              "action": "game_timeline",
+              "ask": [],
+              "say": "Say when the game ends and when guest data is erased.",
+              "expect": "end and erase times.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 6,
+              "stage": "prechecks",
+              "by": "host",
+              "title": "Message the guests",
+              "action": "announce",
+              "ask": [
+                "What should the message say? (no links, no names or numbers)"
+              ],
+              "say": "One short message, no links, no personal data.",
+              "expect": "result.sent.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 7,
+              "stage": "run",
+              "by": "system",
+              "title": "The game starts by itself",
+              "action": null,
+              "ask": [],
+              "say": "There is no start button.",
+              "expect": "state = running.",
+              "on_error": [],
+              "do_not": [],
+              "key": "start"
+            },
+            {
+              "n": 8,
+              "stage": "run",
+              "by": "host",
+              "title": "Open the running game",
+              "action": "game_status",
+              "ask": [],
+              "say": "Read the state and tell the organizer the game is running.",
+              "expect": "state = running.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 9,
+              "stage": "run",
+              "by": "host",
+              "title": "Ask for a pause",
+              "action": "request_game_control",
+              "ask": [
+                "Pause, resume or stop the game?"
+              ],
+              "say": "This only files a request.",
+              "expect": "result.message says the organizer must approve.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 10,
+              "stage": "run",
+              "by": "human",
+              "title": "The organizer approves in their own console",
+              "action": null,
+              "ask": [],
+              "say": "Only the organizer's browser can sign it.",
+              "expect": "Nothing to call.",
+              "on_error": [],
+              "do_not": [],
+              "key": "approve"
+            },
+            {
+              "n": 11,
+              "stage": "run",
+              "by": "host",
+              "title": "Read the results",
+              "action": "game_results",
+              "ask": [],
+              "say": "Winners appear by themselves when the guests' phones agree. You cannot call numbers or claim for anyone.",
+              "expect": "results list.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 12,
+              "stage": "edge_cases",
+              "by": "human",
+              "title": "A dispute or a wrong claim",
+              "action": null,
+              "ask": [],
+              "say": "The game has no review route. Tell the organizer; they decide in their console. Ask for a pause (request_game_control) if play must stop.",
+              "expect": "Nothing to call.",
+              "on_error": [],
+              "do_not": [],
+              "key": "dispute"
+            },
+            {
+              "n": 13,
+              "stage": "end",
+              "by": "system",
+              "title": "The game ends by itself",
+              "action": null,
+              "ask": [],
+              "say": "The game is over when its numbers and prizes are done, or when the organizer approves a stop.",
+              "expect": "state = ended.",
+              "on_error": [],
+              "do_not": [],
+              "key": "end"
+            },
+            {
+              "n": 14,
+              "stage": "end",
+              "by": "host",
+              "title": "List the prizes",
+              "action": "list_prizes",
+              "ask": [],
+              "say": "List won prizes by ticket number.",
+              "expect": "prizes with given flags.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 15,
+              "stage": "end",
+              "by": "host",
+              "title": "Tick a prize as given",
+              "action": "mark_prize_given",
+              "ask": [
+                "Has it been handed over?"
+              ],
+              "say": "Tick only after the prize was really handed over.",
+              "expect": "ok = true.",
+              "on_error": [
+                {
+                  "code": "game_refused",
+                  "do": "Read the message: nobody has won that prize yet."
+                }
+              ],
+              "do_not": []
+            },
+            {
+              "n": 16,
+              "stage": "post_game",
+              "by": "host",
+              "title": "Is the report ready?",
+              "action": "report_link_status",
+              "ask": [],
+              "say": "The report goes to the organizer's e-mail.",
+              "expect": "ready and sent.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 17,
+              "stage": "post_game",
+              "by": "host",
+              "title": "When is the data erased?",
+              "action": "game_timeline",
+              "ask": [],
+              "say": "Say when guest data is erased (within 24 hours of the end).",
+              "expect": "end and erase times.",
+              "on_error": [],
+              "do_not": []
+            },
+            {
+              "n": 18,
+              "stage": "handover",
+              "by": "human",
+              "title": "Hand over or leave",
+              "action": null,
+              "ask": [],
+              "say": "A Host has no route to hand the job over or leave. Tell the organizer; the organizer retires the Host key.",
+              "expect": "Nothing to call.",
+              "on_error": [],
+              "do_not": [],
+              "key": "handover"
+            },
+            {
+              "n": 19,
+              "stage": "retire",
+              "by": "human",
+              "title": "The organizer retires the Host key",
+              "action": null,
+              "ask": [],
+              "say": "The organizer retires the Host in the console, or with their own AI (retire_team_member, after typing the sentence shown).",
+              "expect": "The Host key stops working.",
+              "on_error": [],
+              "do_not": [],
+              "key": "retire"
+            }
+          ]
         }
       ],
       "faq": [
@@ -3783,7 +4976,7 @@
         },
         {
           "q": "What can the AI assistant do through this gateway?",
-          "a": "With the organizer key: list the organizer's games, how many Hosts are set up, turn a date and time into a game start, create a game (free draft), read the whole game, change the game settings and prizes, allow guests to invite others, create the payment link, prepare a message that shares the payment link, has the game been paid?, what would cancelling do?, cancel the game, count the guests, winners so far (ticket level), prizes won and whether they were handed over, tick a prize as handed over, send a message to every guest's phone, ask to pause, resume or stop the game, open pause/stop requests, when the game ends and the data is erased, is the report ready?, erase all guest data now. With a host key: read the whole game, count the guests, winners so far (ticket level), prizes won and whether they were handed over, tick a prize as handed over, send a message to every guest's phone, ask to pause, resume or stop the game, when the game ends and the data is erased, is the report ready?.",
+          "a": "With the organizer key: list the organizer's games, how many Hosts are set up, turn a date and time into a game start, create a game (free draft), read the whole game, change the game settings and prizes, allow guests to invite others, create the payment link, prepare a message that shares the payment link, has the game been paid?, what would cancelling do?, cancel the game, count the guests, winners so far (ticket level), prizes won and whether they were handed over, tick a prize as handed over, send a message to every guest's phone, ask to pause, resume or stop the game, open pause/stop requests, when the game ends and the data is erased, is the report ready?, erase all guest data now, make a new draft like this game (run it again), retire a Host or Co-host. With a host key: read the whole game, count the guests, winners so far (ticket level), prizes won and whether they were handed over, tick a prize as handed over, send a message to every guest's phone, ask to pause, resume or stop the game, when the game ends and the data is erased, is the report ready?.",
           "from": "registry"
         },
         {
@@ -3891,7 +5084,2613 @@
           "a": "Every answer says what happened and what to do next. missing_key: Ask the organizer for their organizer key (ctk_) or the host their host key (cth_) and send it as 'Authorization: Bearer <key>'. key_not_accepted: Ask for the key again from the console. Do not guess keys. unsupported_key_kind: Only the organizer key and the host key work. Ask for one of them. role_not_allowed: Tell the organizer. Ask for the organizer key or ask the organizer to do the step. unknown_action: Use only the actions in allowed_next_actions. unknown_game: Open /api/ai/v1 for the list of games. not_found: Start at /ai. method_not_allowed: Use POST for actions that change something. invalid_input: Read details.problems: each says the field, what is wrong and the question to ask the person. personal_data_refused: Remove it. Tell the organizer that personal data is entered only in the console. body_too_large: Send a shorter request. idempotency_key_required: Repeat with the Idempotency-Key header (the answer suggests one). idempotency_conflict: Use a new key for a new request. confirmation_required: Ask the organizer. If they agree, ask them to type the exact sentence in details.confirm_phrase, then repeat the call with confirm.phrase and confirm.token. confirmation_invalid: Call the step again without 'confirm' to get a new one. wrong_state: Read the game with game_status and follow allowed_next_actions. rate_limited: Wait retry_after_s seconds, then continue. start_time_not_allowed: Ask for another date and time. game_id_taken: Call again without game_id. game_not_found: Call list_games and use an id from the answer. game_refused: Tell the organizer the message and fix the input if it names a wrong value. game_refused_permission: Do not retry. Tell the organizer. game_busy: Wait a minute and try once more. game_unreachable: Try again in a minute. Nothing was changed unless the answer says so. not_supported: Tell the organizer it is not available yet. internal_error: Try again; if it repeats, tell the organizer.",
           "from": "registry"
         }
-      ]
+      ],
+      "lifecycle": {
+        "statuses": {
+          "READY": "The gateway has an action for it and the tests run it against the game's own code.",
+          "AUTOMATIC": "The game or the system does it by itself. There is nothing to call.",
+          "HUMAN": "A person does it, by design: it needs money, personal data, an approval or the person's own browser. The AI explains it and waits.",
+          "NOT_APPLICABLE": "Corporate Tambola has no such step.",
+          "GAP": "Not possible through the API today. The row says who can solve it and which owner decision is needed."
+        },
+        "stages": {
+          "game": [
+            {
+              "id": "create",
+              "title": "Create",
+              "summary": "A free draft is made. Nobody can see it and nothing is paid."
+            },
+            {
+              "id": "configure",
+              "title": "Configure",
+              "summary": "Name, start time, size, speed, tickets, rounds, prizes."
+            },
+            {
+              "id": "invite",
+              "title": "Invite and guests",
+              "summary": "Guest invitations, the guest link, who has joined."
+            },
+            {
+              "id": "payment",
+              "title": "Payment",
+              "summary": "One payment link, a person pays, the status is checked. The AI never pays."
+            },
+            {
+              "id": "ready",
+              "title": "Ready",
+              "summary": "Paid and scheduled. Cancelling is still possible."
+            },
+            {
+              "id": "start",
+              "title": "Lobby and start",
+              "summary": "Guests arrive, messages go out, the game starts by itself at its start time."
+            },
+            {
+              "id": "live",
+              "title": "Live play",
+              "summary": "The software calls numbers, the guests' phones decide the winners. Pause and stop are requests."
+            },
+            {
+              "id": "finish",
+              "title": "Finish and winners",
+              "summary": "The game ends, results and prizes are read, prizes are handed over."
+            },
+            {
+              "id": "post_game",
+              "title": "After the game",
+              "summary": "The report, the timeline and what is not available."
+            },
+            {
+              "id": "close",
+              "title": "Close and erase",
+              "summary": "Guest data is erased within 24 hours of the end, or earlier on request."
+            },
+            {
+              "id": "rerun",
+              "title": "Run it again",
+              "summary": "A new draft like this game."
+            },
+            {
+              "id": "status_audit",
+              "title": "Status and audit",
+              "summary": "Every answer says where the game stands; who did what is logged."
+            }
+          ],
+          "organizer": [
+            {
+              "id": "key_and_signin",
+              "title": "Key and sign-in",
+              "summary": "How an organizer gets a key and how the AI is given it."
+            },
+            {
+              "id": "team",
+              "title": "Team",
+              "summary": "Hosts and Co-hosts: see, add (a person does it), retire."
+            },
+            {
+              "id": "games",
+              "title": "Own games",
+              "summary": "List, edit, cancel, clone."
+            },
+            {
+              "id": "payments",
+              "title": "Payments",
+              "summary": "Pay status, credit, receipts."
+            },
+            {
+              "id": "key_care",
+              "title": "Key care and limits",
+              "summary": "Retire, rotate, revoke; limits of the gateway."
+            },
+            {
+              "id": "data",
+              "title": "Data",
+              "summary": "Erase guest data, export, close the account."
+            },
+            {
+              "id": "support",
+              "title": "Help",
+              "summary": "Questions and a person to ask."
+            }
+          ],
+          "host": [
+            {
+              "id": "receive",
+              "title": "Receive the host key",
+              "summary": "How a Host is added and gets a key."
+            },
+            {
+              "id": "assigned",
+              "title": "See the game",
+              "summary": "Open the game the organizer named."
+            },
+            {
+              "id": "prechecks",
+              "title": "Checks before the start",
+              "summary": "Guests, time, payment, messages."
+            },
+            {
+              "id": "run",
+              "title": "Run the game",
+              "summary": "Messages, pause and stop requests, results."
+            },
+            {
+              "id": "edge_cases",
+              "title": "When something is wrong",
+              "summary": "Disputes, a stuck game, late guests."
+            },
+            {
+              "id": "handover",
+              "title": "Leave or hand over",
+              "summary": "What a Host can and cannot hand over."
+            },
+            {
+              "id": "end",
+              "title": "End and prizes",
+              "summary": "Prize hand-over and the end of the game."
+            },
+            {
+              "id": "post_game",
+              "title": "After the game",
+              "summary": "Report and data erasure."
+            },
+            {
+              "id": "retire",
+              "title": "Retire the key",
+              "summary": "The organizer retires the Host."
+            }
+          ]
+        },
+        "stage_of_state": {
+          "no_game": "create",
+          "draft": "configure",
+          "awaiting_payment": "payment",
+          "scheduled": "ready",
+          "running": "live",
+          "ended": "post_game",
+          "cancelled": "close",
+          "did_not_start": "close"
+        },
+        "always_actions": {
+          "organizer": [
+            "list_games",
+            "team_overview",
+            "retire_team_member",
+            "clone_game"
+          ],
+          "host": []
+        },
+        "state_machine": {
+          "no_game": {
+            "meaning": "No game is chosen. This is where every organizer starts.",
+            "transitions": [
+              {
+                "to": "draft",
+                "by": "organizer",
+                "via": "create_game",
+                "note": "A free draft with a new game id.",
+                "new_game": true
+              },
+              {
+                "to": "draft",
+                "by": "organizer",
+                "via": "clone_game",
+                "note": "A new draft like an earlier game (new game id).",
+                "new_game": true
+              }
+            ]
+          },
+          "draft": {
+            "meaning": "A free draft. Guests cannot see it and nothing is paid.",
+            "transitions": [
+              {
+                "to": "draft",
+                "by": "organizer",
+                "via": "change_settings",
+                "note": "Name, time, size, speed, tickets, rounds, tie rule, prizes."
+              },
+              {
+                "to": "draft",
+                "by": "organizer",
+                "via": "set_guest_invites",
+                "note": "Guest invitations on or off."
+              },
+              {
+                "to": "draft",
+                "by": "organizer",
+                "via": "create_payment_link",
+                "note": "One link; a new link cancels the old one. The state does not change until a person pays."
+              },
+              {
+                "to": "scheduled",
+                "by": "human",
+                "via": "human: a person pays on the payment page (the payment publishes and schedules the game)",
+                "note": "The AI never pays."
+              },
+              {
+                "to": "awaiting_payment",
+                "by": "human",
+                "via": "human: the organizer publishes the game in the console (needs their own e-mail, mobile and tick-boxes)",
+                "note": "Publishing is never done by the AI."
+              },
+              {
+                "to": "cancelled",
+                "by": "organizer",
+                "via": "cancel_game",
+                "note": "Needs the person's typed confirmation."
+              },
+              {
+                "to": "draft",
+                "by": "organizer",
+                "via": "clone_game",
+                "note": "Another draft like this one.",
+                "new_game": true
+              },
+              {
+                "to": "no_game",
+                "by": "system",
+                "via": "system: an unpublished draft is forgotten after 30 days",
+                "note": ""
+              }
+            ]
+          },
+          "awaiting_payment": {
+            "meaning": "Published but not paid. It does not start until it is paid.",
+            "transitions": [
+              {
+                "to": "awaiting_payment",
+                "by": "organizer",
+                "via": "change_settings",
+                "note": "Settings can still change."
+              },
+              {
+                "to": "awaiting_payment",
+                "by": "organizer",
+                "via": "set_guest_invites",
+                "note": ""
+              },
+              {
+                "to": "awaiting_payment",
+                "by": "organizer",
+                "via": "create_payment_link",
+                "note": "A new link cancels the old one."
+              },
+              {
+                "to": "scheduled",
+                "by": "human",
+                "via": "human: a person pays on the payment page",
+                "note": "The AI never pays."
+              },
+              {
+                "to": "did_not_start",
+                "by": "system",
+                "via": "system: nobody paid before the start time",
+                "note": "The game is closed and guest data is erased."
+              },
+              {
+                "to": "cancelled",
+                "by": "organizer",
+                "via": "cancel_game",
+                "note": "Needs the person's typed confirmation."
+              },
+              {
+                "to": "draft",
+                "by": "organizer",
+                "via": "clone_game",
+                "note": "A new draft like this game.",
+                "new_game": true
+              }
+            ]
+          },
+          "scheduled": {
+            "meaning": "Paid. It starts by itself at the start time.",
+            "transitions": [
+              {
+                "to": "scheduled",
+                "by": "organizer",
+                "via": "change_settings",
+                "note": "Until the start."
+              },
+              {
+                "to": "scheduled",
+                "by": "organizer",
+                "via": "set_guest_invites",
+                "note": ""
+              },
+              {
+                "to": "scheduled",
+                "by": [
+                  "organizer",
+                  "host"
+                ],
+                "via": "announce",
+                "note": "One short message on every phone."
+              },
+              {
+                "to": "scheduled",
+                "by": [
+                  "organizer",
+                  "host"
+                ],
+                "via": "request_game_control",
+                "note": "Only files a request; the organizer approves in the console."
+              },
+              {
+                "to": "running",
+                "by": "system",
+                "via": "system: the start time arrives",
+                "note": "There is no start button."
+              },
+              {
+                "to": "cancelled",
+                "by": "organizer",
+                "via": "cancel_game",
+                "note": "A paid game becomes credit (no refund)."
+              },
+              {
+                "to": "draft",
+                "by": "organizer",
+                "via": "clone_game",
+                "note": "A new draft like this game.",
+                "new_game": true
+              }
+            ]
+          },
+          "running": {
+            "meaning": "The game is being played. The software calls the numbers.",
+            "transitions": [
+              {
+                "to": "running",
+                "by": [
+                  "organizer",
+                  "host"
+                ],
+                "via": "announce",
+                "note": "One short message on every phone."
+              },
+              {
+                "to": "running",
+                "by": [
+                  "organizer",
+                  "host"
+                ],
+                "via": "mark_prize_given",
+                "note": "Tick a prize as handed over."
+              },
+              {
+                "to": "running",
+                "by": [
+                  "organizer",
+                  "host"
+                ],
+                "via": "request_game_control",
+                "note": "Pause, resume or stop: only a request."
+              },
+              {
+                "to": "running",
+                "by": "human",
+                "via": "human: the organizer approves a pause or resume in their own console",
+                "note": "Only the organizer's browser can sign it."
+              },
+              {
+                "to": "ended",
+                "by": "human",
+                "via": "human: the organizer approves a stop in their own console",
+                "note": "Stopping cannot be undone."
+              },
+              {
+                "to": "ended",
+                "by": "system",
+                "via": "system: the game is over",
+                "note": "Results stay; guest data is erased within 24 hours."
+              },
+              {
+                "to": "draft",
+                "by": "organizer",
+                "via": "clone_game",
+                "note": "A new draft like this game.",
+                "new_game": true
+              }
+            ]
+          },
+          "ended": {
+            "terminal": true,
+            "meaning": "The game is over. Results and prizes can be read. Guest data is erased within 24 hours.",
+            "transitions": [
+              {
+                "to": "ended",
+                "by": [
+                  "organizer",
+                  "host"
+                ],
+                "via": "mark_prize_given",
+                "note": "Tick a prize as handed over."
+              },
+              {
+                "to": "ended",
+                "by": "organizer",
+                "via": "erase_guest_data",
+                "note": "Erase guest data now (needs the person's typed confirmation)."
+              },
+              {
+                "to": "ended",
+                "by": "system",
+                "via": "system: guest data is erased within 24 hours of the end",
+                "note": "Winner records stay."
+              },
+              {
+                "to": "draft",
+                "by": "organizer",
+                "via": "clone_game",
+                "note": "Run it again: a new draft like this game.",
+                "new_game": true
+              }
+            ]
+          },
+          "cancelled": {
+            "terminal": true,
+            "meaning": "The organizer cancelled the game.",
+            "transitions": [
+              {
+                "to": "cancelled",
+                "by": "organizer",
+                "via": "erase_guest_data",
+                "note": "Erase guest data (needs the person's typed confirmation)."
+              },
+              {
+                "to": "draft",
+                "by": "organizer",
+                "via": "clone_game",
+                "note": "A new draft like this game.",
+                "new_game": true
+              },
+              {
+                "to": "draft",
+                "by": "organizer",
+                "via": "create_game",
+                "note": "A new game.",
+                "new_game": true
+              }
+            ]
+          },
+          "did_not_start": {
+            "terminal": true,
+            "meaning": "Nobody paid in time. The game was closed and guest data erased.",
+            "transitions": [
+              {
+                "to": "draft",
+                "by": "organizer",
+                "via": "clone_game",
+                "note": "A new draft like this game.",
+                "new_game": true
+              },
+              {
+                "to": "draft",
+                "by": "organizer",
+                "via": "create_game",
+                "note": "A new game.",
+                "new_game": true
+              }
+            ]
+          }
+        },
+        "matrix": [
+          {
+            "id": "G01",
+            "lifecycle": "game",
+            "stage": "create",
+            "roles": [
+              "organizer"
+            ],
+            "step": "Check the key and the role",
+            "status": "READY",
+            "action": "check_key",
+            "why": "",
+            "routes": [
+              "GET /api/whoami"
+            ]
+          },
+          {
+            "id": "G02",
+            "lifecycle": "game",
+            "stage": "create",
+            "roles": [
+              "organizer"
+            ],
+            "step": "See which games already exist",
+            "status": "READY",
+            "action": "list_games",
+            "why": "",
+            "routes": [
+              "GET /api/history"
+            ]
+          },
+          {
+            "id": "G03",
+            "lifecycle": "game",
+            "stage": "create",
+            "roles": [
+              "organizer"
+            ],
+            "step": "Check the start date and time",
+            "status": "READY",
+            "action": "plan_start_time",
+            "why": "",
+            "routes": [
+              "GET /api/z/schedule"
+            ]
+          },
+          {
+            "id": "G04",
+            "lifecycle": "game",
+            "stage": "create",
+            "roles": [
+              "organizer"
+            ],
+            "step": "Create a free draft",
+            "status": "READY",
+            "action": "create_game",
+            "why": "Up to 10 unpublished drafts.",
+            "routes": [
+              "GET /api/z/schedule",
+              "POST /api/z",
+              "GET /api/z/{game_id}/summary"
+            ]
+          },
+          {
+            "id": "G05",
+            "lifecycle": "game",
+            "stage": "configure",
+            "roles": [
+              "organizer"
+            ],
+            "step": "Change name, start time, size, speed, tickets, rounds, tie rule",
+            "status": "READY",
+            "action": "change_settings",
+            "why": "",
+            "routes": [
+              "GET /api/z/schedule",
+              "PATCH /api/z/{game_id}/settings",
+              "GET /api/z/{game_id}/summary"
+            ]
+          },
+          {
+            "id": "G06",
+            "lifecycle": "game",
+            "stage": "configure",
+            "roles": [
+              "organizer"
+            ],
+            "step": "Set the prizes (the list replaces the old one)",
+            "status": "READY",
+            "action": "change_settings",
+            "why": "",
+            "routes": [
+              "GET /api/z/schedule",
+              "PATCH /api/z/{game_id}/settings",
+              "GET /api/z/{game_id}/summary"
+            ]
+          },
+          {
+            "id": "G07",
+            "lifecycle": "game",
+            "stage": "configure",
+            "roles": [
+              "organizer"
+            ],
+            "step": "Set the language of the game",
+            "status": "GAP",
+            "solve": "game_change",
+            "decision": "D20",
+            "why": "The game has no language setting.",
+            "routes": []
+          },
+          {
+            "id": "G08",
+            "lifecycle": "game",
+            "stage": "configure",
+            "roles": [
+              "organizer"
+            ],
+            "step": "Set who can join (anyone with the link or only a list), breaks, opening and closing moments, brand strip, host-calling mode, Co-host limit",
+            "status": "GAP",
+            "solve": "gateway_only",
+            "decision": "D15",
+            "why": "The game's settings route accepts these fields; the gateway does not offer them yet.",
+            "game_route": "PATCH /api/z/{id}/settings",
+            "verify": {
+              "route": "settings",
+              "contains": [
+                "whoCanJoin",
+                "breaks",
+                "opening",
+                "closing",
+                "brand",
+                "callMode",
+                "coHostLimit"
+              ]
+            },
+            "routes": [
+              "PATCH /api/z/{id}/settings"
+            ]
+          },
+          {
+            "id": "G09",
+            "lifecycle": "game",
+            "stage": "invite",
+            "roles": [
+              "organizer"
+            ],
+            "step": "Switch guest invitations on or off, how many each guest may invite, which kinds of guests",
+            "status": "READY",
+            "action": "set_guest_invites",
+            "why": "",
+            "routes": [
+              "PATCH /api/z/{game_id}/settings",
+              "GET /api/z/{game_id}/summary"
+            ]
+          },
+          {
+            "id": "G10",
+            "lifecycle": "game",
+            "stage": "invite",
+            "roles": [
+              "organizer"
+            ],
+            "step": "Get the guest link to share (links.guest in the game status)",
+            "status": "READY",
+            "action": "game_status",
+            "why": "",
+            "routes": [
+              "GET /api/z/{game_id}/summary",
+              "GET /api/z/{game_id}/life"
+            ]
+          },
+          {
+            "id": "G11",
+            "lifecycle": "game",
+            "stage": "invite",
+            "roles": [
+              "organizer",
+              "host"
+            ],
+            "step": "See how many guests have joined (ticket ids only)",
+            "status": "READY",
+            "action": "list_guests",
+            "why": "",
+            "routes": [
+              "GET /api/z/{game_id}/participants"
+            ]
+          },
+          {
+            "id": "G12",
+            "lifecycle": "game",
+            "stage": "invite",
+            "roles": [
+              "human"
+            ],
+            "step": "Load guest names, numbers or invite lists",
+            "status": "HUMAN",
+            "why": "Personal data: the organizer does it in the console. The API has no field for it.",
+            "game_route": "POST /api/z/{id}/roster",
+            "decision": "D1",
+            "routes": [
+              "POST /api/z/{id}/roster"
+            ]
+          },
+          {
+            "id": "G13",
+            "lifecycle": "game",
+            "stage": "invite",
+            "roles": [
+              "guest"
+            ],
+            "step": "Guests join by ID only (employee, associate, vendor or member id)",
+            "status": "GAP",
+            "solve": "game_change",
+            "decision": "D8",
+            "why": "The game joins guests with a mobile number today.",
+            "routes": []
+          },
+          {
+            "id": "G14",
+            "lifecycle": "game",
+            "stage": "payment",
+            "roles": [
+              "organizer"
+            ],
+            "step": "Create ONE payment link (a new link cancels the old one)",
+            "status": "READY",
+            "action": "create_payment_link",
+            "why": "Needs the person's typed confirmation.",
+            "routes": [
+              "GET /api/z/{game_id}/summary",
+              "POST /api/z/{game_id}/paylink"
+            ]
+          },
+          {
+            "id": "G15",
+            "lifecycle": "game",
+            "stage": "payment",
+            "roles": [
+              "organizer"
+            ],
+            "step": "Prepare the message that shares the payment link",
+            "status": "READY",
+            "action": "share_payment_link",
+            "why": "The system sends nothing.",
+            "routes": [
+              "GET /api/z/{game_id}/summary"
+            ]
+          },
+          {
+            "id": "G16",
+            "lifecycle": "game",
+            "stage": "payment",
+            "roles": [
+              "human"
+            ],
+            "step": "Pay on the payment page",
+            "status": "HUMAN",
+            "why": "A person pays through Razorpay on the game's payment page. The AI never pays.",
+            "routes": []
+          },
+          {
+            "id": "G17",
+            "lifecycle": "game",
+            "stage": "payment",
+            "roles": [
+              "organizer"
+            ],
+            "step": "Has the game been paid? Is the link open, paid or expired?",
+            "status": "READY",
+            "action": "payment_status",
+            "why": "",
+            "routes": [
+              "GET /api/z/{game_id}/summary",
+              "GET /api/paylink/{token}"
+            ]
+          },
+          {
+            "id": "G18",
+            "lifecycle": "game",
+            "stage": "payment",
+            "roles": [
+              "organizer"
+            ],
+            "step": "Receipt, invoice and payment history by key",
+            "status": "GAP",
+            "solve": "game_change",
+            "decision": "D19",
+            "why": "The game sends them by e-mail only.",
+            "routes": []
+          },
+          {
+            "id": "G19",
+            "lifecycle": "game",
+            "stage": "ready",
+            "roles": [
+              "human"
+            ],
+            "step": "Publish the game",
+            "status": "HUMAN",
+            "why": "Needs the organizer's own e-mail, mobile and tick-boxes. The payment link also publishes and schedules a paid game.",
+            "game_route": "POST /api/z/{id}/publish",
+            "decision": "D1",
+            "routes": [
+              "POST /api/z/{id}/publish"
+            ]
+          },
+          {
+            "id": "G20",
+            "lifecycle": "game",
+            "stage": "ready",
+            "roles": [
+              "organizer"
+            ],
+            "step": "See that the game is paid and scheduled",
+            "status": "READY",
+            "action": "game_status",
+            "why": "",
+            "routes": [
+              "GET /api/z/{game_id}/summary",
+              "GET /api/z/{game_id}/life"
+            ]
+          },
+          {
+            "id": "G21",
+            "lifecycle": "game",
+            "stage": "ready",
+            "roles": [
+              "organizer"
+            ],
+            "step": "See what cancelling would do (credit, no refund)",
+            "status": "READY",
+            "action": "cancel_game_preview",
+            "why": "",
+            "routes": [
+              "GET /api/z/{game_id}/cancel-preview"
+            ]
+          },
+          {
+            "id": "G22",
+            "lifecycle": "game",
+            "stage": "ready",
+            "roles": [
+              "organizer"
+            ],
+            "step": "Cancel the game",
+            "status": "READY",
+            "action": "cancel_game",
+            "why": "Needs the person's typed confirmation.",
+            "routes": [
+              "GET /api/z/{game_id}/summary",
+              "POST /api/z/{game_id}/cancel"
+            ]
+          },
+          {
+            "id": "G23",
+            "lifecycle": "game",
+            "stage": "start",
+            "roles": [
+              "guest"
+            ],
+            "step": "The lobby: guests join with the guest link",
+            "status": "AUTOMATIC",
+            "why": "Guests join on their own phones.",
+            "routes": []
+          },
+          {
+            "id": "G24",
+            "lifecycle": "game",
+            "stage": "start",
+            "roles": [
+              "organizer",
+              "host"
+            ],
+            "step": "Send a short message to every phone",
+            "status": "READY",
+            "action": "announce",
+            "why": "",
+            "routes": [
+              "POST /api/z/{game_id}/announce"
+            ]
+          },
+          {
+            "id": "G25",
+            "lifecycle": "game",
+            "stage": "start",
+            "roles": [
+              "system"
+            ],
+            "step": "The game starts at its start time",
+            "status": "AUTOMATIC",
+            "why": "There is no start button: a paid game starts by itself.",
+            "routes": []
+          },
+          {
+            "id": "G26",
+            "lifecycle": "game",
+            "stage": "live",
+            "roles": [
+              "system"
+            ],
+            "step": "Numbers are called by the software from a public random source",
+            "status": "AUTOMATIC",
+            "why": "No person, Host or AI calls numbers.",
+            "routes": []
+          },
+          {
+            "id": "G27",
+            "lifecycle": "game",
+            "stage": "live",
+            "roles": [
+              "guest"
+            ],
+            "step": "A guest claims a prize and an organizer approves or rejects the claim",
+            "status": "NOT_APPLICABLE",
+            "why": "Winners are decided by the guests' phones agreeing. There is no claim to approve.",
+            "routes": []
+          },
+          {
+            "id": "G28",
+            "lifecycle": "game",
+            "stage": "live",
+            "roles": [
+              "organizer",
+              "host"
+            ],
+            "step": "Ask to pause, resume or stop the game",
+            "status": "READY",
+            "action": "request_game_control",
+            "why": "Only files a request. Stop needs the person's typed confirmation.",
+            "routes": [
+              "POST /api/z/{game_id}/control/request"
+            ]
+          },
+          {
+            "id": "G29",
+            "lifecycle": "game",
+            "stage": "live",
+            "roles": [
+              "human"
+            ],
+            "step": "Approve a pause, resume or stop in the organizer's own console",
+            "status": "HUMAN",
+            "why": "Only the organizer's browser can sign it.",
+            "decision": "D4",
+            "routes": []
+          },
+          {
+            "id": "G30",
+            "lifecycle": "game",
+            "stage": "live",
+            "roles": [
+              "organizer"
+            ],
+            "step": "See the open pause and stop requests",
+            "status": "READY",
+            "action": "list_game_control_requests",
+            "why": "",
+            "routes": [
+              "GET /api/z/{game_id}/control/request"
+            ]
+          },
+          {
+            "id": "G31",
+            "lifecycle": "game",
+            "stage": "live",
+            "roles": [
+              "organizer",
+              "host"
+            ],
+            "step": "Read which prizes have been won so far",
+            "status": "READY",
+            "action": "game_results",
+            "why": "",
+            "routes": [
+              "GET /api/z/{game_id}/results"
+            ]
+          },
+          {
+            "id": "G32",
+            "lifecycle": "game",
+            "stage": "live",
+            "roles": [
+              "host"
+            ],
+            "step": "A Host presses the next number (host-calling mode)",
+            "status": "GAP",
+            "solve": "game_change",
+            "decision": "D27",
+            "why": "It needs the Host's own browser signature, not a key.",
+            "routes": []
+          },
+          {
+            "id": "G33",
+            "lifecycle": "game",
+            "stage": "finish",
+            "roles": [
+              "system"
+            ],
+            "step": "The game ends by itself",
+            "status": "AUTOMATIC",
+            "why": "Results stay; guest data is erased within 24 hours.",
+            "routes": []
+          },
+          {
+            "id": "G34",
+            "lifecycle": "game",
+            "stage": "finish",
+            "roles": [
+              "organizer",
+              "host"
+            ],
+            "step": "Read the results (ticket level)",
+            "status": "READY",
+            "action": "game_results",
+            "why": "",
+            "routes": [
+              "GET /api/z/{game_id}/results"
+            ]
+          },
+          {
+            "id": "G35",
+            "lifecycle": "game",
+            "stage": "finish",
+            "roles": [
+              "organizer",
+              "host"
+            ],
+            "step": "See the prizes won and whether each was handed over",
+            "status": "READY",
+            "action": "list_prizes",
+            "why": "",
+            "routes": [
+              "GET /api/z/{game_id}/prizes"
+            ]
+          },
+          {
+            "id": "G36",
+            "lifecycle": "game",
+            "stage": "finish",
+            "roles": [
+              "organizer",
+              "host"
+            ],
+            "step": "Tick a prize as handed over",
+            "status": "READY",
+            "action": "mark_prize_given",
+            "why": "",
+            "routes": [
+              "POST /api/z/{game_id}/prizegiven"
+            ]
+          },
+          {
+            "id": "G37",
+            "lifecycle": "game",
+            "stage": "finish",
+            "roles": [
+              "human"
+            ],
+            "step": "See the winners' names and numbers",
+            "status": "HUMAN",
+            "why": "Personal data: only in the organizer's console.",
+            "routes": []
+          },
+          {
+            "id": "G38",
+            "lifecycle": "game",
+            "stage": "post_game",
+            "roles": [
+              "organizer",
+              "host"
+            ],
+            "step": "Is the end-of-game report ready and sent?",
+            "status": "READY",
+            "action": "report_link_status",
+            "why": "",
+            "routes": [
+              "GET /api/z/{game_id}/reportlink"
+            ]
+          },
+          {
+            "id": "G39",
+            "lifecycle": "game",
+            "stage": "post_game",
+            "roles": [
+              "human"
+            ],
+            "step": "Open the report",
+            "status": "HUMAN",
+            "why": "The report link goes to the organizer's e-mail and is never shown by the API.",
+            "routes": []
+          },
+          {
+            "id": "G40",
+            "lifecycle": "game",
+            "stage": "post_game",
+            "roles": [
+              "organizer"
+            ],
+            "step": "Certificates for winners or participants",
+            "status": "GAP",
+            "solve": "game_change",
+            "decision": "D21",
+            "why": "The game has none.",
+            "routes": []
+          },
+          {
+            "id": "G41",
+            "lifecycle": "game",
+            "stage": "post_game",
+            "roles": [
+              "organizer"
+            ],
+            "step": "Export the game's own data (results file without personal data)",
+            "status": "GAP",
+            "solve": "game_change",
+            "decision": "D22",
+            "why": "The report link goes by e-mail only.",
+            "routes": []
+          },
+          {
+            "id": "G42",
+            "lifecycle": "game",
+            "stage": "close",
+            "roles": [
+              "system"
+            ],
+            "step": "Guest data is erased within 24 hours of the end",
+            "status": "AUTOMATIC",
+            "why": "Winner records stay.",
+            "routes": []
+          },
+          {
+            "id": "G43",
+            "lifecycle": "game",
+            "stage": "close",
+            "roles": [
+              "organizer",
+              "host"
+            ],
+            "step": "When will the data be erased and has it been?",
+            "status": "READY",
+            "action": "game_timeline",
+            "why": "",
+            "routes": [
+              "GET /api/z/{game_id}/life"
+            ]
+          },
+          {
+            "id": "G44",
+            "lifecycle": "game",
+            "stage": "close",
+            "roles": [
+              "organizer"
+            ],
+            "step": "Erase all guest data now",
+            "status": "READY",
+            "action": "erase_guest_data",
+            "why": "Needs the person's typed confirmation.",
+            "routes": [
+              "GET /api/z/{game_id}/summary",
+              "POST /api/z/{game_id}/erase"
+            ]
+          },
+          {
+            "id": "G45",
+            "lifecycle": "game",
+            "stage": "close",
+            "roles": [
+              "system"
+            ],
+            "step": "An unpaid game is closed at the start time and its guest data is erased",
+            "status": "AUTOMATIC",
+            "why": "Nobody paid in time.",
+            "routes": []
+          },
+          {
+            "id": "G46",
+            "lifecycle": "game",
+            "stage": "close",
+            "roles": [
+              "system"
+            ],
+            "step": "An unpublished draft is forgotten after 30 days",
+            "status": "AUTOMATIC",
+            "why": "",
+            "routes": []
+          },
+          {
+            "id": "G47",
+            "lifecycle": "game",
+            "stage": "close",
+            "roles": [
+              "human"
+            ],
+            "step": "Forget one guest by mobile number",
+            "status": "HUMAN",
+            "why": "Personal data: only the organizer, in the console.",
+            "game_route": "POST /api/z/{id}/forget",
+            "routes": [
+              "POST /api/z/{id}/forget"
+            ]
+          },
+          {
+            "id": "G48",
+            "lifecycle": "game",
+            "stage": "rerun",
+            "roles": [
+              "organizer"
+            ],
+            "step": "Run it again: a new draft like this game (never with the guest list)",
+            "status": "READY",
+            "action": "clone_game",
+            "why": "A new game id; the date is never copied.",
+            "decision": "D14",
+            "routes": [
+              "GET /api/z/schedule",
+              "GET /api/z/{game_id}/summary",
+              "POST /api/z/{game_id}/clone"
+            ]
+          },
+          {
+            "id": "G49",
+            "lifecycle": "game",
+            "stage": "rerun",
+            "roles": [
+              "human"
+            ],
+            "step": "Copy the guest list into the new game",
+            "status": "HUMAN",
+            "why": "Personal data: the organizer does it in the console.",
+            "game_route": "POST /api/z/{id}/reuse",
+            "routes": [
+              "POST /api/z/{id}/reuse"
+            ]
+          },
+          {
+            "id": "G50",
+            "lifecycle": "game",
+            "stage": "rerun",
+            "roles": [
+              "organizer"
+            ],
+            "step": "Reopen a cancelled game",
+            "status": "GAP",
+            "solve": "gateway_only",
+            "decision": "D17",
+            "why": "The game has the route but it moves a paid game and its credit.",
+            "game_route": "POST /api/z/{id}/reopen",
+            "routes": [
+              "POST /api/z/{id}/reopen"
+            ]
+          },
+          {
+            "id": "G51",
+            "lifecycle": "game",
+            "stage": "status_audit",
+            "roles": [
+              "organizer",
+              "host"
+            ],
+            "step": "Know where the game stands at every step: state, allowed next actions, do not, what to say",
+            "status": "READY",
+            "action": "game_status",
+            "why": "Every answer of the API carries them.",
+            "routes": [
+              "GET /api/z/{game_id}/summary",
+              "GET /api/z/{game_id}/life"
+            ]
+          },
+          {
+            "id": "G52",
+            "lifecycle": "game",
+            "stage": "status_audit",
+            "roles": [
+              "organizer"
+            ],
+            "step": "See the AI's calls in the game's own audit trail",
+            "status": "GAP",
+            "solve": "game_change",
+            "decision": "D6",
+            "why": "Calls made with the organizer key are not labelled 'AI: <name>' by the game.",
+            "routes": []
+          },
+          {
+            "id": "G54",
+            "lifecycle": "game",
+            "stage": "start",
+            "roles": [
+              "host"
+            ],
+            "step": "The Host opens the game and sees the start time",
+            "status": "READY",
+            "action": "game_status",
+            "why": "",
+            "routes": [
+              "GET /api/z/{game_id}/summary",
+              "GET /api/z/{game_id}/life"
+            ]
+          },
+          {
+            "id": "G55",
+            "lifecycle": "game",
+            "stage": "start",
+            "roles": [
+              "organizer",
+              "host"
+            ],
+            "step": "See how many guests have joined before the start",
+            "status": "READY",
+            "action": "list_guests",
+            "why": "",
+            "routes": [
+              "GET /api/z/{game_id}/participants"
+            ]
+          },
+          {
+            "id": "G56",
+            "lifecycle": "game",
+            "stage": "post_game",
+            "roles": [
+              "organizer",
+              "host"
+            ],
+            "step": "See when the game ended and when guest data is erased",
+            "status": "READY",
+            "action": "game_timeline",
+            "why": "",
+            "routes": [
+              "GET /api/z/{game_id}/life"
+            ]
+          },
+          {
+            "id": "G53",
+            "lifecycle": "game",
+            "stage": "status_audit",
+            "roles": [
+              "organizer"
+            ],
+            "step": "Read the gateway's own activity log",
+            "status": "GAP",
+            "solve": "gateway_only",
+            "decision": "D28",
+            "why": "The gateway keeps one log line per call but has no store the organizer could read.",
+            "routes": []
+          },
+          {
+            "id": "O01",
+            "lifecycle": "organizer",
+            "stage": "key_and_signin",
+            "roles": [
+              "human"
+            ],
+            "step": "Sign up or sign in and get the organizer key",
+            "status": "HUMAN",
+            "why": "Sign-in and sign-up are human steps (e-mail and tick-boxes).",
+            "game_route": "POST /api/start",
+            "routes": [
+              "POST /api/start"
+            ]
+          },
+          {
+            "id": "O02",
+            "lifecycle": "organizer",
+            "stage": "key_and_signin",
+            "roles": [
+              "human"
+            ],
+            "step": "Give the key to the AI assistant",
+            "status": "HUMAN",
+            "why": "The organizer copies the key from their console into the assistant. Anyone who holds it can use it.",
+            "decision": "D7",
+            "routes": []
+          },
+          {
+            "id": "O03",
+            "lifecycle": "organizer",
+            "stage": "key_and_signin",
+            "roles": [
+              "organizer",
+              "host"
+            ],
+            "step": "Check that the key works and which role it has",
+            "status": "READY",
+            "action": "check_key",
+            "why": "",
+            "routes": [
+              "GET /api/whoami"
+            ]
+          },
+          {
+            "id": "O04",
+            "lifecycle": "organizer",
+            "stage": "key_and_signin",
+            "roles": [
+              "organizer"
+            ],
+            "step": "Use a safer, game-limited AI key instead of the master key",
+            "status": "GAP",
+            "solve": "gateway_only",
+            "decision": "D16",
+            "why": "The game has its own AI work link and a 24-hour fresh link; the gateway does not accept that key kind.",
+            "game_route": "POST /api/org/ai/fresh",
+            "routes": [
+              "POST /api/org/ai/fresh"
+            ]
+          },
+          {
+            "id": "O05",
+            "lifecycle": "organizer",
+            "stage": "key_and_signin",
+            "roles": [
+              "organizer"
+            ],
+            "step": "A master key that expires or has limited rights",
+            "status": "GAP",
+            "solve": "game_change",
+            "decision": "D24",
+            "why": "A master key is all or nothing.",
+            "routes": []
+          },
+          {
+            "id": "O06",
+            "lifecycle": "organizer",
+            "stage": "team",
+            "roles": [
+              "organizer"
+            ],
+            "step": "See the team: how many Hosts and Co-hosts and whether each finished set-up",
+            "status": "READY",
+            "action": "team_overview",
+            "why": "",
+            "routes": [
+              "GET /api/org/team"
+            ]
+          },
+          {
+            "id": "O07",
+            "lifecycle": "organizer",
+            "stage": "team",
+            "roles": [
+              "human"
+            ],
+            "step": "Add a Host (name and e-mail or mobile; up to 5 Hosts)",
+            "status": "HUMAN",
+            "why": "Personal data: the organizer does it in the console; the Host gets a one-time link.",
+            "game_route": "POST /api/org/host",
+            "decision": "D23",
+            "routes": [
+              "POST /api/org/host"
+            ]
+          },
+          {
+            "id": "O08",
+            "lifecycle": "organizer",
+            "stage": "team",
+            "roles": [
+              "organizer"
+            ],
+            "step": "Make a Host key without personal data",
+            "status": "GAP",
+            "solve": "game_change",
+            "decision": "D23",
+            "why": "The game needs the Host's e-mail or mobile and a human confirmation before a Host key works.",
+            "routes": []
+          },
+          {
+            "id": "O09",
+            "lifecycle": "organizer",
+            "stage": "team",
+            "roles": [
+              "organizer"
+            ],
+            "step": "Retire a Host or Co-host",
+            "status": "READY",
+            "action": "retire_team_member",
+            "why": "Needs the person's typed confirmation. The key stops at once.",
+            "decision": "D13",
+            "routes": [
+              "POST /api/org/team/retire"
+            ]
+          },
+          {
+            "id": "O10",
+            "lifecycle": "organizer",
+            "stage": "games",
+            "roles": [
+              "organizer"
+            ],
+            "step": "List own games",
+            "status": "READY",
+            "action": "list_games",
+            "why": "",
+            "routes": [
+              "GET /api/history"
+            ]
+          },
+          {
+            "id": "O11",
+            "lifecycle": "organizer",
+            "stage": "games",
+            "roles": [
+              "organizer"
+            ],
+            "step": "Edit a game",
+            "status": "READY",
+            "action": "change_settings",
+            "why": "",
+            "routes": [
+              "GET /api/z/schedule",
+              "PATCH /api/z/{game_id}/settings",
+              "GET /api/z/{game_id}/summary"
+            ]
+          },
+          {
+            "id": "O12",
+            "lifecycle": "organizer",
+            "stage": "games",
+            "roles": [
+              "organizer"
+            ],
+            "step": "Cancel a game",
+            "status": "READY",
+            "action": "cancel_game",
+            "why": "",
+            "routes": [
+              "GET /api/z/{game_id}/summary",
+              "POST /api/z/{game_id}/cancel"
+            ]
+          },
+          {
+            "id": "O13",
+            "lifecycle": "organizer",
+            "stage": "games",
+            "roles": [
+              "organizer"
+            ],
+            "step": "Clone or rerun a game",
+            "status": "READY",
+            "action": "clone_game",
+            "why": "",
+            "routes": [
+              "GET /api/z/schedule",
+              "GET /api/z/{game_id}/summary",
+              "POST /api/z/{game_id}/clone"
+            ]
+          },
+          {
+            "id": "O14",
+            "lifecycle": "organizer",
+            "stage": "games",
+            "roles": [
+              "organizer"
+            ],
+            "step": "Read one game in full",
+            "status": "READY",
+            "action": "game_status",
+            "why": "",
+            "routes": [
+              "GET /api/z/{game_id}/summary",
+              "GET /api/z/{game_id}/life"
+            ]
+          },
+          {
+            "id": "O15",
+            "lifecycle": "organizer",
+            "stage": "payments",
+            "roles": [
+              "organizer"
+            ],
+            "step": "See whether a game is paid",
+            "status": "READY",
+            "action": "payment_status",
+            "why": "",
+            "routes": [
+              "GET /api/z/{game_id}/summary",
+              "GET /api/paylink/{token}"
+            ]
+          },
+          {
+            "id": "O16",
+            "lifecycle": "organizer",
+            "stage": "payments",
+            "roles": [
+              "organizer"
+            ],
+            "step": "See the credit that a cancellation leaves",
+            "status": "READY",
+            "action": "cancel_game_preview",
+            "why": "",
+            "routes": [
+              "GET /api/z/{game_id}/cancel-preview"
+            ]
+          },
+          {
+            "id": "O17",
+            "lifecycle": "organizer",
+            "stage": "payments",
+            "roles": [
+              "human"
+            ],
+            "step": "Pay a game",
+            "status": "HUMAN",
+            "why": "A person pays on the payment page. The AI never pays.",
+            "routes": []
+          },
+          {
+            "id": "O18",
+            "lifecycle": "organizer",
+            "stage": "payments",
+            "roles": [
+              "organizer"
+            ],
+            "step": "Payment history and receipts across games",
+            "status": "GAP",
+            "solve": "game_change",
+            "decision": "D19",
+            "why": "The game sends them by e-mail only.",
+            "routes": []
+          },
+          {
+            "id": "O19",
+            "lifecycle": "organizer",
+            "stage": "key_care",
+            "roles": [
+              "human"
+            ],
+            "step": "Retire, rotate or revoke the organizer's keys and AI links",
+            "status": "HUMAN",
+            "why": "A key must not rotate or revoke itself. The organizer does it in the console.",
+            "game_route": "POST /api/org/keys/revoke",
+            "decision": "D7",
+            "routes": [
+              "POST /api/org/keys/revoke"
+            ]
+          },
+          {
+            "id": "O20",
+            "lifecycle": "organizer",
+            "stage": "key_care",
+            "roles": [
+              "organizer"
+            ],
+            "step": "Read the list of the organizer's own sign-in keys (ids and dates)",
+            "status": "GAP",
+            "solve": "gateway_only",
+            "decision": "D18",
+            "why": "The game has the read route for a master key; the gateway does not offer it.",
+            "game_route": "GET /api/org/keys",
+            "routes": [
+              "GET /api/org/keys"
+            ]
+          },
+          {
+            "id": "O21",
+            "lifecycle": "organizer",
+            "stage": "key_care",
+            "roles": [
+              "system"
+            ],
+            "step": "Limits: calls per minute per key, a typed confirmation lasts 10 minutes, keys are never stored",
+            "status": "READY",
+            "via": "The gateway enforces them and lists them on /ai (section 1).",
+            "why": "",
+            "routes": []
+          },
+          {
+            "id": "O22",
+            "lifecycle": "organizer",
+            "stage": "data",
+            "roles": [
+              "organizer"
+            ],
+            "step": "Erase the guest data of a game",
+            "status": "READY",
+            "action": "erase_guest_data",
+            "why": "",
+            "routes": [
+              "GET /api/z/{game_id}/summary",
+              "POST /api/z/{game_id}/erase"
+            ]
+          },
+          {
+            "id": "O23",
+            "lifecycle": "organizer",
+            "stage": "data",
+            "roles": [
+              "organizer"
+            ],
+            "step": "Export the organizer's own data",
+            "status": "GAP",
+            "solve": "game_change",
+            "decision": "D22",
+            "why": "The game has no key-based export.",
+            "routes": []
+          },
+          {
+            "id": "O24",
+            "lifecycle": "organizer",
+            "stage": "data",
+            "roles": [
+              "human"
+            ],
+            "step": "Close the organizer account",
+            "status": "HUMAN",
+            "why": "It deletes the account and every game. Only the organizer's own sign-in does it. The gateway never calls it.",
+            "game_route": "POST /api/org/close",
+            "routes": [
+              "POST /api/org/close"
+            ]
+          },
+          {
+            "id": "O25",
+            "lifecycle": "organizer",
+            "stage": "support",
+            "roles": [
+              "system"
+            ],
+            "step": "Answers to the organizer's questions at every stage",
+            "status": "READY",
+            "via": "The lifecycle FAQ at GET /api/ai/v1/tambola/lifecycle and on /ai.",
+            "why": "",
+            "routes": []
+          },
+          {
+            "id": "O26",
+            "lifecycle": "organizer",
+            "stage": "support",
+            "roles": [
+              "human"
+            ],
+            "step": "Reach a person for help",
+            "status": "HUMAN",
+            "why": "The AI points to the game's Trust page and the organizer's console.",
+            "routes": []
+          },
+          {
+            "id": "O27",
+            "lifecycle": "organizer",
+            "stage": "support",
+            "roles": [
+              "organizer"
+            ],
+            "step": "Raise a support ticket by key",
+            "status": "GAP",
+            "solve": "game_change",
+            "decision": "D29",
+            "why": "The game has none.",
+            "routes": []
+          },
+          {
+            "id": "O28",
+            "lifecycle": "organizer",
+            "stage": "games",
+            "roles": [
+              "organizer"
+            ],
+            "step": "Check a start time before saving",
+            "status": "READY",
+            "action": "plan_start_time",
+            "why": "",
+            "routes": [
+              "GET /api/z/schedule"
+            ]
+          },
+          {
+            "id": "O29",
+            "lifecycle": "organizer",
+            "stage": "games",
+            "roles": [
+              "organizer"
+            ],
+            "step": "Create a new game",
+            "status": "READY",
+            "action": "create_game",
+            "why": "",
+            "routes": [
+              "GET /api/z/schedule",
+              "POST /api/z",
+              "GET /api/z/{game_id}/summary"
+            ]
+          },
+          {
+            "id": "H01",
+            "lifecycle": "host",
+            "stage": "receive",
+            "roles": [
+              "human"
+            ],
+            "step": "The organizer adds the Host; the Host opens the one-time link and confirms e-mail or mobile",
+            "status": "HUMAN",
+            "why": "Personal data and a human confirmation: the console does it.",
+            "game_route": "POST /api/org/host",
+            "decision": "D23",
+            "routes": [
+              "POST /api/org/host"
+            ]
+          },
+          {
+            "id": "H02",
+            "lifecycle": "host",
+            "stage": "receive",
+            "roles": [
+              "human"
+            ],
+            "step": "The Host accepts the role",
+            "status": "HUMAN",
+            "why": "The game asks a person for the Host's own consent.",
+            "game_route": "POST /api/org/role/accept",
+            "routes": [
+              "POST /api/org/role/accept"
+            ]
+          },
+          {
+            "id": "H03",
+            "lifecycle": "host",
+            "stage": "receive",
+            "roles": [
+              "host"
+            ],
+            "step": "Check the host key",
+            "status": "READY",
+            "action": "check_key",
+            "why": "",
+            "routes": [
+              "GET /api/whoami"
+            ]
+          },
+          {
+            "id": "H04",
+            "lifecycle": "host",
+            "stage": "assigned",
+            "roles": [
+              "host"
+            ],
+            "step": "Open the game the organizer named (by game id)",
+            "status": "READY",
+            "action": "game_status",
+            "why": "",
+            "routes": [
+              "GET /api/z/{game_id}/summary",
+              "GET /api/z/{game_id}/life"
+            ]
+          },
+          {
+            "id": "H05",
+            "lifecycle": "host",
+            "stage": "assigned",
+            "roles": [
+              "host"
+            ],
+            "step": "List the games that the organizer's account has",
+            "status": "GAP",
+            "solve": "gateway_only",
+            "decision": "D30",
+            "why": "The game's history route answers a Host; the gateway offers it to the organizer only.",
+            "game_route": "GET /api/history",
+            "routes": [
+              "GET /api/history"
+            ]
+          },
+          {
+            "id": "H06",
+            "lifecycle": "host",
+            "stage": "prechecks",
+            "roles": [
+              "host"
+            ],
+            "step": "See how many guests have joined",
+            "status": "READY",
+            "action": "list_guests",
+            "why": "",
+            "routes": [
+              "GET /api/z/{game_id}/participants"
+            ]
+          },
+          {
+            "id": "H07",
+            "lifecycle": "host",
+            "stage": "prechecks",
+            "roles": [
+              "host"
+            ],
+            "step": "Check the start time and that the game is paid and scheduled",
+            "status": "READY",
+            "action": "game_status",
+            "why": "",
+            "routes": [
+              "GET /api/z/{game_id}/summary",
+              "GET /api/z/{game_id}/life"
+            ]
+          },
+          {
+            "id": "H08",
+            "lifecycle": "host",
+            "stage": "prechecks",
+            "roles": [
+              "host"
+            ],
+            "step": "See when the game ends and when data is erased",
+            "status": "READY",
+            "action": "game_timeline",
+            "why": "",
+            "routes": [
+              "GET /api/z/{game_id}/life"
+            ]
+          },
+          {
+            "id": "H09",
+            "lifecycle": "host",
+            "stage": "prechecks",
+            "roles": [
+              "host"
+            ],
+            "step": "Send a short message to every phone",
+            "status": "READY",
+            "action": "announce",
+            "why": "",
+            "routes": [
+              "POST /api/z/{game_id}/announce"
+            ]
+          },
+          {
+            "id": "H10",
+            "lifecycle": "host",
+            "stage": "run",
+            "roles": [
+              "system"
+            ],
+            "step": "Numbers are called by the software",
+            "status": "AUTOMATIC",
+            "why": "The Host does not call numbers.",
+            "routes": []
+          },
+          {
+            "id": "H11",
+            "lifecycle": "host",
+            "stage": "run",
+            "roles": [
+              "host"
+            ],
+            "step": "Press the next number in host-calling mode",
+            "status": "GAP",
+            "solve": "game_change",
+            "decision": "D27",
+            "why": "It needs the Host's own browser signature.",
+            "routes": []
+          },
+          {
+            "id": "H12",
+            "lifecycle": "host",
+            "stage": "run",
+            "roles": [
+              "host"
+            ],
+            "step": "Ask the organizer to pause, resume or stop",
+            "status": "READY",
+            "action": "request_game_control",
+            "why": "",
+            "routes": [
+              "POST /api/z/{game_id}/control/request"
+            ]
+          },
+          {
+            "id": "H13",
+            "lifecycle": "host",
+            "stage": "run",
+            "roles": [
+              "human"
+            ],
+            "step": "The organizer approves the request in their own console",
+            "status": "HUMAN",
+            "why": "Only the organizer's browser can sign it.",
+            "decision": "D4",
+            "routes": []
+          },
+          {
+            "id": "H14",
+            "lifecycle": "host",
+            "stage": "run",
+            "roles": [
+              "host"
+            ],
+            "step": "Read the winners so far (ticket level)",
+            "status": "READY",
+            "action": "game_results",
+            "why": "",
+            "routes": [
+              "GET /api/z/{game_id}/results"
+            ]
+          },
+          {
+            "id": "H15",
+            "lifecycle": "host",
+            "stage": "edge_cases",
+            "roles": [
+              "host"
+            ],
+            "step": "Settle a dispute or review a claim",
+            "status": "GAP",
+            "solve": "game_change",
+            "decision": "D25",
+            "why": "Winners come from the guests' phones and the game has no review route.",
+            "routes": []
+          },
+          {
+            "id": "H16",
+            "lifecycle": "host",
+            "stage": "edge_cases",
+            "roles": [
+              "human"
+            ],
+            "step": "Remove a guest or add a late guest",
+            "status": "HUMAN",
+            "why": "Personal data: only the organizer, in the console.",
+            "routes": []
+          },
+          {
+            "id": "H17",
+            "lifecycle": "host",
+            "stage": "edge_cases",
+            "roles": [
+              "host"
+            ],
+            "step": "Something is wrong: ask for a pause or a stop",
+            "status": "READY",
+            "action": "request_game_control",
+            "why": "",
+            "routes": [
+              "POST /api/z/{game_id}/control/request"
+            ]
+          },
+          {
+            "id": "H18",
+            "lifecycle": "host",
+            "stage": "handover",
+            "roles": [
+              "host"
+            ],
+            "step": "Hand the Host job to another Host, or leave the game",
+            "status": "GAP",
+            "solve": "game_change",
+            "decision": "D26",
+            "why": "A Host has no route for it; the organizer adds and retires Hosts.",
+            "routes": []
+          },
+          {
+            "id": "H19",
+            "lifecycle": "host",
+            "stage": "end",
+            "roles": [
+              "host"
+            ],
+            "step": "See that the game has ended",
+            "status": "READY",
+            "action": "game_status",
+            "why": "",
+            "routes": [
+              "GET /api/z/{game_id}/summary",
+              "GET /api/z/{game_id}/life"
+            ]
+          },
+          {
+            "id": "H20",
+            "lifecycle": "host",
+            "stage": "end",
+            "roles": [
+              "host"
+            ],
+            "step": "See the prizes won",
+            "status": "READY",
+            "action": "list_prizes",
+            "why": "",
+            "routes": [
+              "GET /api/z/{game_id}/prizes"
+            ]
+          },
+          {
+            "id": "H21",
+            "lifecycle": "host",
+            "stage": "end",
+            "roles": [
+              "host"
+            ],
+            "step": "Tick a prize as handed over",
+            "status": "READY",
+            "action": "mark_prize_given",
+            "why": "",
+            "routes": [
+              "POST /api/z/{game_id}/prizegiven"
+            ]
+          },
+          {
+            "id": "H22",
+            "lifecycle": "host",
+            "stage": "post_game",
+            "roles": [
+              "host"
+            ],
+            "step": "Is the report ready and sent?",
+            "status": "READY",
+            "action": "report_link_status",
+            "why": "",
+            "routes": [
+              "GET /api/z/{game_id}/reportlink"
+            ]
+          },
+          {
+            "id": "H23",
+            "lifecycle": "host",
+            "stage": "post_game",
+            "roles": [
+              "host"
+            ],
+            "step": "When is guest data erased?",
+            "status": "READY",
+            "action": "game_timeline",
+            "why": "",
+            "routes": [
+              "GET /api/z/{game_id}/life"
+            ]
+          },
+          {
+            "id": "H24",
+            "lifecycle": "host",
+            "stage": "retire",
+            "roles": [
+              "organizer"
+            ],
+            "step": "The organizer retires the Host",
+            "status": "READY",
+            "action": "retire_team_member",
+            "why": "",
+            "routes": [
+              "POST /api/org/team/retire"
+            ]
+          },
+          {
+            "id": "H25",
+            "lifecycle": "host",
+            "stage": "retire",
+            "roles": [
+              "host"
+            ],
+            "step": "A Host retires their own key",
+            "status": "GAP",
+            "solve": "game_change",
+            "decision": "D26",
+            "why": "Only the organizer's key can retire a Host.",
+            "routes": []
+          },
+          {
+            "id": "H26",
+            "lifecycle": "host",
+            "stage": "run",
+            "roles": [
+              "host"
+            ],
+            "step": "Open the running game and read its state",
+            "status": "READY",
+            "action": "game_status",
+            "why": "",
+            "routes": [
+              "GET /api/z/{game_id}/summary",
+              "GET /api/z/{game_id}/life"
+            ]
+          }
+        ],
+        "decisions": {
+          "D1": {
+            "kind": "existing",
+            "title": "Publishing stays a human step",
+            "question": "Keep publishing human-only?"
+          },
+          "D4": {
+            "kind": "existing",
+            "title": "Pause and stop are requests the organizer approves",
+            "question": "Keep it as it is?"
+          },
+          "D6": {
+            "kind": "existing",
+            "title": "Calls made with the organizer key are not labelled 'AI: <name>' in the game's own audit trail",
+            "question": "Should the game label master-key calls from the gateway?"
+          },
+          "D7": {
+            "kind": "existing",
+            "title": "A master key given to an AI is powerful",
+            "question": "Accept it, or move to the safer key (D16)?"
+          },
+          "D8": {
+            "kind": "existing",
+            "title": "Players join by ID only",
+            "question": "The game joins with a mobile number today. Change the game, or accept?"
+          },
+          "D13": {
+            "kind": "done",
+            "title": "The organizer's AI may retire a Host or Co-host, after the person's typed confirmation",
+            "question": "Keep it, or make retiring a console-only step?"
+          },
+          "D14": {
+            "kind": "done",
+            "title": "The organizer's AI may make a new draft like an earlier game (never with the guest list)",
+            "question": "Keep it?"
+          },
+          "D15": {
+            "kind": "gateway_only",
+            "title": "Settings the game already accepts but the gateway does not offer yet: who can join (anyone with the link or only a list), breaks, opening and closing moments, brand strip, host-calling mode, Co-host limit",
+            "question": "Which of these should the AI be allowed to set? (Host-calling mode needs a person at the Host's browser for every number.)"
+          },
+          "D16": {
+            "kind": "gateway_only",
+            "title": "A safer key for an AI: the game's own AI work link (a limited key, with a 24-hour fresh link)",
+            "question": "Accept the game's own AI key kind in the gateway, so the master key is not given to an AI? This changes the rule 'organizer = master key'."
+          },
+          "D17": {
+            "kind": "gateway_only",
+            "title": "Reopen a cancelled game",
+            "question": "The game has the route but it moves a paid game and its credit. Should the AI be allowed to, after a typed confirmation?"
+          },
+          "D18": {
+            "kind": "gateway_only",
+            "title": "A read-only list of the organizer's own sign-in keys (ids and dates, never the keys)",
+            "question": "Allow the AI to read it?"
+          },
+          "D19": {
+            "kind": "game_change",
+            "title": "Receipts, invoices and payment history for the organizer through a key",
+            "question": "The game sends them by e-mail only. Add a key-based read route in the game?"
+          },
+          "D20": {
+            "kind": "game_change",
+            "title": "A language setting for the game",
+            "question": "The game has no language setting. Add one?"
+          },
+          "D21": {
+            "kind": "game_change",
+            "title": "Certificates for winners or participants",
+            "question": "The game has none. Add one?"
+          },
+          "D22": {
+            "kind": "game_change",
+            "title": "Export of the organizer's own game data",
+            "question": "The report link goes by e-mail only. Add a key-based export without personal data?"
+          },
+          "D23": {
+            "kind": "game_change",
+            "title": "Hosts: creating a Host and a Host key without a person typing personal data and a person confirming",
+            "question": "The game needs the Host's e-mail or mobile and a human confirmation. Allow a label-only Host created by the organizer's key?"
+          },
+          "D24": {
+            "kind": "game_change",
+            "title": "A master key that expires or has limited rights",
+            "question": "Today a master key is all or nothing. Add expiring or scoped keys?"
+          },
+          "D25": {
+            "kind": "game_change",
+            "title": "Review of a claim or a dispute by a Host or the organizer",
+            "question": "Winners come from the guests' phones and there is no review route. Add one, or accept?"
+          },
+          "D26": {
+            "kind": "game_change",
+            "title": "A Host key: leave a game, hand it over, retire itself",
+            "question": "A Host has no route for these. Add them, or leave it to the organizer?"
+          },
+          "D27": {
+            "kind": "game_change",
+            "title": "A Host presses the next number (host-calling mode) with the Host key",
+            "question": "Today it needs the Host's own browser signature. Add a key-based route, or keep it human?"
+          },
+          "D28": {
+            "kind": "gateway_only",
+            "title": "An activity log of the AI's calls that the organizer can read in the gateway",
+            "question": "The gateway keeps one log line per call but no store. Provide a small store for the organizer's own log (a cost question)?"
+          },
+          "D29": {
+            "kind": "game_change",
+            "title": "A support ticket raised by key",
+            "question": "The game has none. Add one, or point to the Trust page and the console?"
+          },
+          "D30": {
+            "kind": "gateway_only",
+            "title": "A Host lists the organizer's games",
+            "question": "The game's history route answers a Host. Should a Host see all the organizer's games, or only the one the organizer names?"
+          }
+        },
+        "summary": {
+          "game": {
+            "READY": 30,
+            "AUTOMATIC": 7,
+            "HUMAN": 8,
+            "NOT_APPLICABLE": 1,
+            "GAP": 10
+          },
+          "organizer": {
+            "READY": 15,
+            "AUTOMATIC": 0,
+            "HUMAN": 7,
+            "NOT_APPLICABLE": 0,
+            "GAP": 7
+          },
+          "host": {
+            "READY": 16,
+            "AUTOMATIC": 1,
+            "HUMAN": 4,
+            "NOT_APPLICABLE": 0,
+            "GAP": 5
+          }
+        },
+        "gap_summary": {
+          "gateway_only": [
+            "G08",
+            "G50",
+            "G53",
+            "O04",
+            "O20",
+            "H05"
+          ],
+          "game_change": [
+            "G07",
+            "G13",
+            "G18",
+            "G32",
+            "G40",
+            "G41",
+            "G52",
+            "O05",
+            "O08",
+            "O18",
+            "O23",
+            "O27",
+            "H11",
+            "H15",
+            "H18",
+            "H25"
+          ]
+        },
+        "faq": [
+          {
+            "lifecycle": "game",
+            "stage": "create",
+            "role": "organizer",
+            "q": "How many games can I have in draft?",
+            "a": "At most 10 unpublished drafts at a time. An unpublished draft is forgotten after 30 days. Cancel an old draft to make room."
+          },
+          {
+            "lifecycle": "game",
+            "stage": "create",
+            "role": "organizer",
+            "q": "How far ahead can I start?",
+            "a": "At most 30 days ahead while the game is not paid. The time must include the time zone."
+          },
+          {
+            "lifecycle": "game",
+            "stage": "configure",
+            "role": "organizer",
+            "q": "Can I change the game after I made it?",
+            "a": "Yes, with change_settings, until the game starts. The prize list replaces the old one, so send every prize. After the start the settings are locked."
+          },
+          {
+            "lifecycle": "game",
+            "stage": "configure",
+            "role": "organizer",
+            "q": "Can I set the language of the game?",
+            "a": "Not through the API: the game has no language setting (decision D20)."
+          },
+          {
+            "lifecycle": "game",
+            "stage": "invite",
+            "role": "organizer",
+            "q": "How do guests get in?",
+            "a": "They open the guest link (links.guest in game_status) on their phones. Today guests join with their mobile number; joining by ID only is not supported yet (decision D8). Guest names and numbers are never shown to the AI."
+          },
+          {
+            "lifecycle": "game",
+            "stage": "invite",
+            "role": "organizer",
+            "q": "Can I load a guest list through the AI?",
+            "a": "No. A guest list is personal data, so the organizer loads it in their own console. The AI can switch guest invitations on and set how many each guest may invite."
+          },
+          {
+            "lifecycle": "game",
+            "stage": "payment",
+            "role": "organizer",
+            "q": "Who pays, and can the AI pay?",
+            "a": "The AI can never pay. The AI makes ONE payment link; a person opens it and pays on the payment page through Razorpay. The link works for 7 days and a new link cancels the old one."
+          },
+          {
+            "lifecycle": "game",
+            "stage": "payment",
+            "role": "organizer",
+            "q": "How do I get a receipt or invoice?",
+            "a": "Not through the API (decision D19). The game sends them to the organizer by e-mail."
+          },
+          {
+            "lifecycle": "game",
+            "stage": "ready",
+            "role": "organizer",
+            "q": "Can I still cancel after paying?",
+            "a": "Yes, before the start (cancel_game_preview, then cancel_game). A paid game becomes credit for the next game; there are no refunds."
+          },
+          {
+            "lifecycle": "game",
+            "stage": "start",
+            "role": "organizer",
+            "q": "How do I start the game?",
+            "a": "You do not. A paid game starts by itself at its start time. There is no start button."
+          },
+          {
+            "lifecycle": "game",
+            "stage": "start",
+            "role": "host",
+            "q": "What can I do before the start?",
+            "a": "See how many guests have joined, check the start time, and send one short message to every phone. You cannot add or remove guests: that needs personal data and is done by the organizer in the console."
+          },
+          {
+            "lifecycle": "game",
+            "stage": "live",
+            "role": "host",
+            "q": "Who calls the numbers?",
+            "a": "The software, from a public random source, at the chosen speed. Nobody, not the organizer, a Host or the AI, can choose or change them."
+          },
+          {
+            "lifecycle": "game",
+            "stage": "live",
+            "role": "organizer",
+            "q": "Can the AI pause or stop the game?",
+            "a": "It can only file a request (request_game_control). The organizer approves it in their own console, because only their browser can sign it. Stopping cannot be undone and needs the organizer's typed confirmation."
+          },
+          {
+            "lifecycle": "game",
+            "stage": "live",
+            "role": "host",
+            "q": "A guest says they won. What do I do?",
+            "a": "Winners are decided by the guests' phones agreeing; nobody approves or rejects a claim. The game has no dispute route (decision D25). Tell the organizer, and ask for a pause if play must stop."
+          },
+          {
+            "lifecycle": "game",
+            "stage": "finish",
+            "role": "organizer",
+            "q": "Who decides the winners and how do I hand over prizes?",
+            "a": "The guests' phones decide, by agreement. Read the results and the prizes (ticket numbers only), hand the prize over, then tick it with mark_prize_given. The organizer sees the winners' names in the console."
+          },
+          {
+            "lifecycle": "game",
+            "stage": "post_game",
+            "role": "organizer",
+            "q": "Where is the report?",
+            "a": "report_link_status says whether it is ready and sent. The link goes to the organizer's e-mail and is never shown by the API."
+          },
+          {
+            "lifecycle": "game",
+            "stage": "post_game",
+            "role": "organizer",
+            "q": "Can I get certificates or an export?",
+            "a": "Not through the API (decisions D21 and D22): the game has neither."
+          },
+          {
+            "lifecycle": "game",
+            "stage": "close",
+            "role": "organizer",
+            "q": "When is guest data erased?",
+            "a": "By the system, within 24 hours of the end of the game. You can erase it earlier with erase_guest_data after typing the sentence shown. Winner records stay."
+          },
+          {
+            "lifecycle": "game",
+            "stage": "rerun",
+            "role": "organizer",
+            "q": "How do I run the same game again?",
+            "a": "Use clone_game. It makes a new draft with the same settings and prizes under a new game id. The date, the payment, the guests and the Hosts are not copied. Without a start time the draft waits until you set one."
+          },
+          {
+            "lifecycle": "game",
+            "stage": "status_audit",
+            "role": "organizer",
+            "q": "Can I see what the AI did?",
+            "a": "Every answer says the state, and the gateway keeps one log line per call (time, action, game id, role, result: no keys, no personal data). The game's own audit trail does not label calls made with the organizer key (decision D6)."
+          },
+          {
+            "lifecycle": "organizer",
+            "stage": "key_and_signin",
+            "role": "organizer",
+            "q": "Where do I get the organizer key and what happens if it leaks?",
+            "a": "Sign in to your console and copy it (it starts with ctk_). Anyone who holds it can use it. If it leaks, retire it in the console at once: a retired key stops working immediately. A safer, limited key for an AI is not available yet (decision D16)."
+          },
+          {
+            "lifecycle": "organizer",
+            "stage": "key_and_signin",
+            "role": "organizer",
+            "q": "Does the key expire?",
+            "a": "The gateway never stores it. A master key does not expire by itself (decision D24); retire it in the console."
+          },
+          {
+            "lifecycle": "organizer",
+            "stage": "team",
+            "role": "organizer",
+            "q": "How do I add a Host?",
+            "a": "In the console (up to 5 Hosts). It needs the Host's name and e-mail or mobile number, so the AI cannot do it. The Host gets a one-time link and then a key."
+          },
+          {
+            "lifecycle": "organizer",
+            "stage": "team",
+            "role": "organizer",
+            "q": "How do I remove a Host?",
+            "a": "Ask the AI to retire the Host (retire_team_member, using the id from team_overview) and type the sentence shown. The key stops at once."
+          },
+          {
+            "lifecycle": "organizer",
+            "stage": "games",
+            "role": "organizer",
+            "q": "Can I edit, cancel or copy a game?",
+            "a": "Yes: change_settings, cancel_game (before the start) and clone_game."
+          },
+          {
+            "lifecycle": "organizer",
+            "stage": "payments",
+            "role": "organizer",
+            "q": "Is there a payment history?",
+            "a": "Per game you can see whether it is paid (payment_status). A history of payments and receipts across games is not available through the API (decision D19)."
+          },
+          {
+            "lifecycle": "organizer",
+            "stage": "key_care",
+            "role": "organizer",
+            "q": "How do I retire or rotate a key?",
+            "a": "In the console. A key must not retire or replace itself, so the AI does not do it."
+          },
+          {
+            "lifecycle": "organizer",
+            "stage": "data",
+            "role": "organizer",
+            "q": "Can I export or erase my data?",
+            "a": "Erase the guest data of a game with erase_guest_data. An export is not available through the API (decision D22). Closing the whole account is done in the console only."
+          },
+          {
+            "lifecycle": "organizer",
+            "stage": "support",
+            "role": "organizer",
+            "q": "Who do I ask when this does not answer?",
+            "a": "Say 'I do not know that' and point to the game's Trust page and the organizer's console. There is no support ticket route (decision D29)."
+          },
+          {
+            "lifecycle": "host",
+            "stage": "receive",
+            "role": "host",
+            "q": "How do I get a host key?",
+            "a": "The organizer adds you in the console. You get a one-time link by e-mail or WhatsApp and confirm your e-mail or mobile. The key (cth_) is then used here. The AI cannot create a Host."
+          },
+          {
+            "lifecycle": "host",
+            "stage": "assigned",
+            "role": "host",
+            "q": "Which games can I see?",
+            "a": "The one the organizer names (give its game id to game_status). A list of games is not offered to Hosts yet (decision D30)."
+          },
+          {
+            "lifecycle": "host",
+            "stage": "prechecks",
+            "role": "host",
+            "q": "What should I check before the start?",
+            "a": "The start time, that the game is scheduled (paid), how many guests joined, and when the data is erased. Send one short message if the organizer wants."
+          },
+          {
+            "lifecycle": "host",
+            "stage": "run",
+            "role": "host",
+            "q": "Can I pause or stop the game?",
+            "a": "You can ask (request_game_control). The organizer approves in their own console."
+          },
+          {
+            "lifecycle": "host",
+            "stage": "run",
+            "role": "host",
+            "q": "Can I press the next number?",
+            "a": "Not through this API (decision D27): in host-calling mode it needs your own browser."
+          },
+          {
+            "lifecycle": "host",
+            "stage": "edge_cases",
+            "role": "host",
+            "q": "Something is wrong. What now?",
+            "a": "Ask for a pause, tell the organizer, and let the organizer decide in their console. You cannot remove guests or settle a dispute."
+          },
+          {
+            "lifecycle": "host",
+            "stage": "handover",
+            "role": "host",
+            "q": "Can I hand over or leave?",
+            "a": "Not through the API (decision D26). Tell the organizer; they retire your key."
+          },
+          {
+            "lifecycle": "host",
+            "stage": "end",
+            "role": "host",
+            "q": "How do I hand over prizes?",
+            "a": "List the prizes (ticket numbers only), hand the prize to the winner, then tick it with mark_prize_given. The organizer sees winners' names in the console."
+          },
+          {
+            "lifecycle": "host",
+            "stage": "post_game",
+            "role": "host",
+            "q": "What happens to the data?",
+            "a": "Guest data is erased by the system within 24 hours of the end. The report goes to the organizer's e-mail."
+          },
+          {
+            "lifecycle": "host",
+            "stage": "retire",
+            "role": "host",
+            "q": "How does my key end?",
+            "a": "The organizer retires it. You cannot retire it yourself (decision D26)."
+          }
+        ],
+        "playbook_ids": [
+          "game_lifecycle",
+          "organizer_lifecycle",
+          "host_lifecycle"
+        ]
+      }
     }
   }
 }

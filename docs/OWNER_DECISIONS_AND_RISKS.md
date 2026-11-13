@@ -37,6 +37,12 @@ The first run of the negative tests found three real defects in the gateway itse
 - read calls were counted against the (smaller) write limit — fixed;
 - a generated game id contained letters of the game's name, which is text typed by a person — now random.
 
+The lifecycle tests (whole game, whole organizer life, whole Host life, walked against the real game code) found one more:
+- **A retired Host key kept working for up to 5 minutes**, because the gateway remembered a key's role for 5 minutes. After `retire_team_member` the game refused the key at once, but the gateway still answered `check_key` "valid". Fixed: `check_key` always asks the game again, and any refusal from the game drops the remembered role. A test retires a key and proves the very next call is refused.
+- A refused call used to report the state `no_game` even for a game that existed; it now reports the real state, so the AI is not sent back to the start.
+
+The lifecycle work also added two actions on routes the game already has (the engine is untouched): `clone_game` (a new draft with the same settings and prizes; never the payment, the date, the guests or the hosts) and `retire_team_member` (typed confirmation first). Decisions D13 to D30 below say which lifecycle gaps remain, who can close each (the gateway alone, or a game change that only the owner can order), and what the owner is asked.
+
 ## Not verified
 
 - Nothing was run against a live site. No payment was made, nothing was published, nothing was deployed.
@@ -47,3 +53,35 @@ The first run of the negative tests found three real defects in the gateway itse
 - The other five games: only their route code was compared (see `GAME_READINESS.md`); none was started.
 - The test machine had 0.4 to 1.2 GB of free memory during this work, below the 1.2 GB guard. Only one small game process ran at a time and the tests are set to run one file at a time; no heavy run was made.
 - "Rs" is used for money as the owner wrote it; no rupee symbol anywhere (a test checks this).
+
+<!-- GENERATED:LIFECYCLE-DECISIONS:START (written by npm run generate; do not edit by hand) -->
+## Lifecycle decisions (generated from the coverage matrix)
+
+Kinds: **done** = made inside the gateway on a route the game already has (the owner may veto); **gateway_only** = the game already has the route, only the gateway changes (owner decision); **game_change** = needs a change in the game's code (owner decision, the engine is frozen); **existing** = decided or recorded earlier in this document.
+
+| Id | Kind | Decision | Question for the owner | Matrix rows |
+|---|---|---|---|---|
+| D1 | existing | Publishing stays a human step | Keep publishing human-only? | G12, G19 |
+| D4 | existing | Pause and stop are requests the organizer approves | Keep it as it is? | G29, H13 |
+| D6 | existing | Calls made with the organizer key are not labelled 'AI: <name>' in the game's own audit trail | Should the game label master-key calls from the gateway? | G52 |
+| D7 | existing | A master key given to an AI is powerful | Accept it, or move to the safer key (D16)? | O02, O19 |
+| D8 | existing | Players join by ID only | The game joins with a mobile number today. Change the game, or accept? | G13 |
+| D13 | done | The organizer's AI may retire a Host or Co-host, after the person's typed confirmation | Keep it, or make retiring a console-only step? | O09 |
+| D14 | done | The organizer's AI may make a new draft like an earlier game (never with the guest list) | Keep it? | G48 |
+| D15 | gateway_only | Settings the game already accepts but the gateway does not offer yet: who can join (anyone with the link or only a list), breaks, opening and closing moments, brand strip, host-calling mode, Co-host limit | Which of these should the AI be allowed to set? (Host-calling mode needs a person at the Host's browser for every number.) | G08 |
+| D16 | gateway_only | A safer key for an AI: the game's own AI work link (a limited key, with a 24-hour fresh link) | Accept the game's own AI key kind in the gateway, so the master key is not given to an AI? This changes the rule 'organizer = master key'. | O04 |
+| D17 | gateway_only | Reopen a cancelled game | The game has the route but it moves a paid game and its credit. Should the AI be allowed to, after a typed confirmation? | G50 |
+| D18 | gateway_only | A read-only list of the organizer's own sign-in keys (ids and dates, never the keys) | Allow the AI to read it? | O20 |
+| D19 | game_change | Receipts, invoices and payment history for the organizer through a key | The game sends them by e-mail only. Add a key-based read route in the game? | G18, O18 |
+| D20 | game_change | A language setting for the game | The game has no language setting. Add one? | G07 |
+| D21 | game_change | Certificates for winners or participants | The game has none. Add one? | G40 |
+| D22 | game_change | Export of the organizer's own game data | The report link goes by e-mail only. Add a key-based export without personal data? | G41, O23 |
+| D23 | game_change | Hosts: creating a Host and a Host key without a person typing personal data and a person confirming | The game needs the Host's e-mail or mobile and a human confirmation. Allow a label-only Host created by the organizer's key? | O07, O08, H01 |
+| D24 | game_change | A master key that expires or has limited rights | Today a master key is all or nothing. Add expiring or scoped keys? | O05 |
+| D25 | game_change | Review of a claim or a dispute by a Host or the organizer | Winners come from the guests' phones and there is no review route. Add one, or accept? | H15 |
+| D26 | game_change | A Host key: leave a game, hand it over, retire itself | A Host has no route for these. Add them, or leave it to the organizer? | H18, H25 |
+| D27 | game_change | A Host presses the next number (host-calling mode) with the Host key | Today it needs the Host's own browser signature. Add a key-based route, or keep it human? | G32, H11 |
+| D28 | gateway_only | An activity log of the AI's calls that the organizer can read in the gateway | The gateway keeps one log line per call but no store. Provide a small store for the organizer's own log (a cost question)? | G53 |
+| D29 | game_change | A support ticket raised by key | The game has none. Add one, or point to the Trust page and the console? | O27 |
+| D30 | gateway_only | A Host lists the organizer's games | The game's history route answers a Host. Should a Host see all the organizer's games, or only the one the organizer names? | H05 |
+<!-- GENERATED:LIFECYCLE-DECISIONS:END -->

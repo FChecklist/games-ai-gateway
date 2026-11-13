@@ -11,6 +11,7 @@ import * as content from "../games/tambola/content.mjs";
 import { gameRoot, loadSources } from "../games/tambola/extract.mjs";
 import { buildRegistry } from "./build.mjs";
 import { renderOpenApi, renderAiPage, renderLlmsTxt } from "./render.mjs";
+import { renderReadinessBlock, renderDecisionsBlock } from "./render-lifecycle.mjs";
 
 const ROOT = resolve(fileURLToPath(import.meta.url), "../..");
 export const OUT = join(ROOT, "generated");
@@ -48,6 +49,27 @@ export function generateAll({ root = gameRoot(), collected } = {}) {
   };
 }
 
+// Blocks of the docs that are generated too (between marker comments), so the readiness report and the decisions list can never disagree with the code.
+export const DOC_BLOCKS = [
+  { file: "docs/GAME_READINESS.md", id: "LIFECYCLE-MATRIX", render: (g) => renderReadinessBlock(g) },
+  { file: "docs/OWNER_DECISIONS_AND_RISKS.md", id: "LIFECYCLE-DECISIONS", render: (g) => renderDecisionsBlock(g) },
+];
+const marks = (id) => [`<!-- GENERATED:${id}:START (written by npm run generate; do not edit by hand) -->`, `<!-- GENERATED:${id}:END -->`];
+/** Put `text` between the markers of `id` in `doc` (append the block when the markers are not there yet). */
+export function spliceDoc(doc, id, text) {
+  const [a, b] = marks(id);
+  const start = doc.indexOf(a.split(" (")[0]), end = doc.indexOf(b);
+  const block = [a, text, b].join("\n");
+  if (start >= 0 && end > start) return doc.slice(0, start) + block + doc.slice(end + b.length);
+  return doc.replace(/\s*$/, "") + "\n\n" + block + "\n";
+}
+/** { "docs/X.md": new full text } for every doc that has a generated block. */
+export function generateDocs(registry) {
+  const g = registry.games.tambola, out = {};
+  for (const d of DOC_BLOCKS) { const p = join(ROOT, d.file); out[d.file] = spliceDoc(out[d.file] ?? (existsSync(p) ? readFileSync(p, "utf8") : ""), d.id, d.render(g)); }
+  return out;
+}
+
 /** The git commit of the game checkout the pages were generated from (read only). */
 export function sourceInfo(root = gameRoot()) {
   const run = (a) => { const r = spawnSync("git", ["-C", root, ...a], { encoding: "utf8" }); return r.status === 0 ? r.stdout.trim() : null; };
@@ -75,10 +97,13 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     for (const [f, text] of Object.entries(files)) writeFileSync(join(OUT, f), text);
     writeFileSync(join(OUT, "SOURCE.json"), JSON.stringify(sourceInfo(), null, 2) + "\n"); // which game commit this was generated from (informational: not part of the drift comparison)
     const reg = JSON.parse(files["actions.generated.json"]);
+    for (const [f, text] of Object.entries(generateDocs(reg))) writeFileSync(join(ROOT, f), text);
     console.log(`Generated ${FILES.length} files in generated/: ${Object.values(reg.games).map((g) => `${g.id}: ${g.actions.length} actions, ${Object.keys(g.routes).length} game routes, ${g.faq.length} FAQ entries`).join("; ")}`);
   } else {
     const stale = [];
     for (const [f, text] of Object.entries(files)) { const p = join(OUT, f); if (!existsSync(p) || readFileSync(p, "utf8") !== text) stale.push(f); }
+    const regNow = JSON.parse(files["actions.generated.json"]);
+    for (const [f, text] of Object.entries(generateDocs(regNow))) { const p = join(ROOT, f); if (!existsSync(p) || readFileSync(p, "utf8") !== text) stale.push(f); }
     if (stale.length === 0) { console.log("No drift: generated/* matches the game's code."); process.exit(0); }
     console.error("DRIFT: generated/* is out of date with the game or the adapter: " + stale.join(", "));
     if (stale.includes("actions.generated.json")) {

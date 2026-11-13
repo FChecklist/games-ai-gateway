@@ -41,6 +41,7 @@ export class ScriptedAgent {
     const input = {};
     for (const f of [...link.required_inputs, ...link.optional_inputs]) {
       const isReq = link.required_inputs.includes(f);
+      if (answers[f.name] === null) continue; // the person decided to leave this optional field out
       let v = f.prefilled ?? (f.name === "game_id" ? this.last?.game_id : undefined) ?? answers[f.name] ?? this.person.answers?.[f.name] ?? (f.name === "payment_link_url" ? this.memory[f.name] : undefined);
       if (v === undefined && isReq) { this.asked.push({ field: f.name, ask: f.ask ?? null }); v = await this.person.ask(f.name, f.ask); }
       if (v !== undefined) input[f.name] = v;
@@ -64,7 +65,25 @@ export class ScriptedAgent {
     return res;
   }
 
+  async ensureStarted() { if (!this.started) await this.start(); }
+
+  /** One step of a served playbook: find the offered link (re-read the status once if time has passed), ask the person, call. */
+  async runStep(s, { answers = {}, expect } = {}) {
+    await this.ensureStarted();
+    let link = (this.last?.allowed_next_actions ?? []).find((l) => l.action === s.action);
+    if (!link) {
+      const st = (this.last?.allowed_next_actions ?? []).find((l) => l.action === "game_status");
+      if (st) { await this.follow(st); link = (this.last?.allowed_next_actions ?? []).find((l) => l.action === s.action); }
+    }
+    if (!link) throw new Stuck(`step ${s.n} (${s.action}) is not among allowed_next_actions in state '${this.last?.state}': ${(this.last?.allowed_next_actions ?? []).map((l) => l.action).join(", ")}`);
+    const res = await this.follow(link, { answers: typeof answers === "function" ? answers(this) : answers });
+    const code = res.json?.error?.code;
+    if (code && expect !== code) throw new Stuck(`step ${s.n} (${s.action}) failed with ${code}: ${res.json.error.message}`);
+    return res;
+  }
+
   async start() {
+    this.started = true;
     const root = await this.get(API); if (!root.json?.games?.length) throw new Stuck("no games offered");
     const g = await this.get(root.json.games[0].url);
     return g;
@@ -85,15 +104,7 @@ export class ScriptedAgent {
     for (const s of pb.steps) {
       if (hooks[s.n]) await hooks[s.n](this);
       if (!s.action || skip.has(s.n)) continue;
-      let link = (this.last?.allowed_next_actions ?? []).find((l) => l.action === s.action);
-      if (!link) { // time may have passed: a careful agent re-reads the status once before it gives up
-        const st = (this.last?.allowed_next_actions ?? []).find((l) => l.action === "game_status");
-        if (st) { await this.follow(st); link = (this.last?.allowed_next_actions ?? []).find((l) => l.action === s.action); }
-      }
-      if (!link) throw new Stuck(`step ${s.n} (${s.action}) is not among allowed_next_actions in state '${this.last?.state}': ${(this.last?.allowed_next_actions ?? []).map((l) => l.action).join(", ")}`);
-      const res = await this.follow(link, { answers: answersByStep[s.n] ?? {} });
-      const code = res.json?.error?.code;
-      if (code && expect[s.n] !== code) throw new Stuck(`step ${s.n} (${s.action}) failed with ${code}: ${res.json.error.message}`);
+      const res = await this.runStep(s, { answers: answersByStep[s.n] ?? {}, expect: expect[s.n] });
       done.push({ n: s.n, action: s.action, ok: res.json?.ok, state: res.json?.state });
     }
     return done;
@@ -112,4 +123,27 @@ export async function paidGame({ H, call, key, name = "Fixture Game", startInMs 
   let payUrl;
   await agent.runPlaybook("organizer_create_and_share_payment", { hooks: { 11: async (a) => { payUrl = a.results.create_payment_link.payment_link_url; const r = await H.h("pay", { url: payUrl }); if (r.status !== 200) throw new Error("pay failed " + JSON.stringify(r)); } } });
   return { gameId: agent.last.game_id, agent, payUrl };
+}
+
+/**
+ * Walks a served LIFECYCLE playbook (game, organizer or host): every step is done by the agent named in `by` (organizer or host),
+ * or by a person / the system (a hook, keyed by the step's `key`). An agent only ever calls an address its own latest answer offered.
+ * Returns one record per step: { n, stage, by, key, action, ok, state, game_id, code }.
+ */
+export async function runLifecycle(id, { agents, hooks = {}, answers = {}, expect = {}, skip = new Set() }) {
+  const first = Object.values(agents)[0];
+  await first.ensureStarted();
+  const pb = await first.playbook(id);
+  const done = [];
+  for (const s of pb.steps) {
+    const hook = hooks[s.key ?? ""] ?? hooks[s.n];
+    if (hook) await hook(s, agents);
+    if (skip.has(s.n)) continue;
+    if (!s.action) { done.push({ n: s.n, stage: s.stage, by: s.by, key: s.key, action: null }); continue; }
+    const agent = agents[s.by];
+    if (!agent) throw new Stuck(`step ${s.n} needs the ${s.by}'s agent`);
+    const res = await agent.runStep(s, { answers: answers[s.n] ?? {}, expect: expect[s.n] });
+    done.push({ n: s.n, stage: s.stage, by: s.by, key: s.key, action: s.action, ok: res.json?.ok, state: res.json?.state, game_id: res.json?.game_id, code: res.json?.error?.code ?? null, result: res.json?.result });
+  }
+  return done;
 }

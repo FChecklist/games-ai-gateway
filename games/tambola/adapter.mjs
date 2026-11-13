@@ -54,6 +54,8 @@ export default {
     life: { method: "GET", path: "/api/z/{game_id}/life", file: "worker", start: 'action === "life" && req.method === "GET"' },
     reportlink: { method: "GET", path: "/api/z/{game_id}/reportlink", file: "worker", start: 'action === "reportlink" && req.method === "GET"' },
     erase: { method: "POST", path: "/api/z/{game_id}/erase", file: "worker", start: 'action === "erase" && req.method === "POST"' },
+    clone: { method: "POST", path: "/api/z/{game_id}/clone", file: "worker", start: 'action === "clone" && req.method === "POST"' },
+    team_retire: { method: "POST", path: "/api/org/team/retire", file: "worker", start: 'req.method === "POST" && p === "/api/org/team/retire"' },
   },
 
   // EVERY route of the game must be either used above or named here with a reason. A NEW route in the game that is in neither list makes
@@ -62,7 +64,7 @@ export default {
     excluded_actions: {
       join: "guest action (mobile number)", claims: "guest action", bogey: "guest action", settle: "nobody may set winners", info: "public settings, covered by game_status", reuse: "copies guest lists (personal data)", roster: "loads guest names and numbers (personal data)", publish: "needs the organizer's own e-mail, mobile and tick-boxes: human only",
       unbind: "needs a guest's seat to free a phone (personal data handling), later", seats: "guest action", names: "guest names (personal data)", mark: "marks a guest as organizer/host: later", won: "guest action", over: "guest action", invites: "guest action", vote: "guest action", confirm: "winner's own details",
-      myprizes: "winner's own details", person: "one guest's details (personal data)", forget: "deletes one guest by mobile number (personal data)", cohost: "Co-host header", reopen: "moves a cancelled paid game: credit rules, later", clone: "later (phase 2)", leave: "guest's own right", datareq: "guest's own right",
+      myprizes: "winner's own details", person: "one guest's details (personal data)", forget: "deletes one guest by mobile number (personal data)", cohost: "Co-host header", reopen: "moves a cancelled paid game: credit rules, owner decision D17", leave: "guest's own right", datareq: "guest's own right",
     },
     excluded_prefixes: [
       ["/api/auth/", "sign-in is a human step"], ["/api/start", "sign-up is a human step"], ["/api/org", "account, keys, hosts and co-hosts: the organizer's console (they need personal data)"], ["/api/checkout", "payments are never made by the AI"], ["/api/payments/", "payments are never made by the AI"], ["/api/proforma", "payments"],
@@ -97,13 +99,13 @@ export default {
   // What each role can do in each state: this is the "allowed_next_actions" that every answer carries.
   stateActions: {
     no_game: { organizer: ["list_games", "plan_start_time", "create_game", "team_overview"], host: ["game_status"] },
-    draft: { organizer: ["game_status", "change_settings", "set_guest_invites", "create_payment_link", "share_payment_link", "payment_status", "cancel_game_preview", "cancel_game", "list_games"], host: ["game_status"] },
-    awaiting_payment: { organizer: ["game_status", "change_settings", "set_guest_invites", "create_payment_link", "share_payment_link", "payment_status", "cancel_game_preview", "cancel_game"], host: ["game_status"] },
-    scheduled: { organizer: ["game_status", "payment_status", "change_settings", "set_guest_invites", "list_guests", "announce", "request_game_control", "cancel_game_preview", "cancel_game", "game_timeline"], host: ["game_status", "list_guests", "announce", "game_timeline", "request_game_control"] },
-    running: { organizer: ["game_status", "list_guests", "announce", "game_results", "list_prizes", "mark_prize_given", "request_game_control", "list_game_control_requests", "game_timeline"], host: ["game_status", "list_guests", "announce", "game_results", "list_prizes", "mark_prize_given", "request_game_control", "game_timeline"] },
-    ended: { organizer: ["game_status", "game_results", "list_prizes", "mark_prize_given", "report_link_status", "game_timeline", "erase_guest_data"], host: ["game_status", "game_results", "list_prizes", "mark_prize_given", "report_link_status", "game_timeline"] },
-    cancelled: { organizer: ["game_status", "cancel_game_preview", "erase_guest_data", "list_games", "create_game"], host: ["game_status"] },
-    did_not_start: { organizer: ["game_status", "list_games", "create_game"], host: ["game_status"] },
+    draft: { organizer: ["game_status", "change_settings", "set_guest_invites", "create_payment_link", "share_payment_link", "payment_status", "cancel_game_preview", "cancel_game", "clone_game", "list_games"], host: ["game_status"] },
+    awaiting_payment: { organizer: ["game_status", "change_settings", "set_guest_invites", "create_payment_link", "share_payment_link", "payment_status", "cancel_game_preview", "cancel_game", "clone_game"], host: ["game_status"] },
+    scheduled: { organizer: ["game_status", "payment_status", "change_settings", "set_guest_invites", "list_guests", "announce", "request_game_control", "cancel_game_preview", "cancel_game", "clone_game", "game_timeline"], host: ["game_status", "list_guests", "announce", "game_timeline", "request_game_control"] },
+    running: { organizer: ["game_status", "list_guests", "announce", "game_results", "list_prizes", "mark_prize_given", "request_game_control", "list_game_control_requests", "clone_game", "game_timeline"], host: ["game_status", "list_guests", "announce", "game_results", "list_prizes", "mark_prize_given", "request_game_control", "game_timeline"] },
+    ended: { organizer: ["game_status", "game_results", "list_prizes", "mark_prize_given", "report_link_status", "game_timeline", "clone_game", "erase_guest_data"], host: ["game_status", "game_results", "list_prizes", "mark_prize_given", "report_link_status", "game_timeline"] },
+    cancelled: { organizer: ["game_status", "cancel_game_preview", "erase_guest_data", "clone_game", "list_games", "create_game"], host: ["game_status"] },
+    did_not_start: { organizer: ["game_status", "clone_game", "list_games", "create_game"], host: ["game_status"] },
   },
 
   actions: [
@@ -303,6 +305,26 @@ export default {
       calls: ["summary", "erase"], inputs: { properties: { game_id: GAME_ID }, required: ["game_id"] }, example: { game_id: "{{game_id}}" },
       confirm: { phrase: "ERASE GUEST DATA {game_id}", why: "Erasing cannot be undone." },
       output: { ok: true, erased: true }, idempotency: "required", enforce_states: ["ended", "cancelled", "did_not_start", "draft"], ai_forbidden_exception: "Owner decision: erase needs the person's explicit confirmation and only when the game is not running.",
+    },
+    {
+      id: "clone_game", title: "Make a new draft like this game (run it again)", common: "clone_game", kind: "write", roles: ["organizer"],
+      summary: "Makes a NEW free draft with the same settings and prizes as an existing game (also an ended or cancelled one). Payment, guests, hosts and the date are never copied: give a new start time now, or the draft waits ('start pending') until you set one. The guest list is never copied by this API.",
+      calls: ["schedule", "summary", "clone"],
+      inputs: { properties: { game_id: { ...GAME_ID, ask: "Which game should the new one be like? (the game id of the earlier game)" }, start_at: { ...START_AT, ask: "Optional: when should the NEW game start? (include the time zone). Leave it out and the draft waits until you set a start time." } }, required: ["game_id"] },
+      example: { game_id: "{{game_id}}", start_at: "{{start_at}}" },
+      output: { ...SUMMARY_SHAPE, cloned_from: true, needs_start_time: true, copied: true },
+      produces: "draft", idempotency: "recommended", ai_forbidden_exception: "Owner decision D14: the organizer's own key may make a new draft like an earlier game (never with the guest list). The game itself refuses an AI work key.",
+      do_not: ["The new game has a NEW game id (in `game_id` of the answer). Use that id from now on, not the old one.", "If `needs_start_time` is true the draft cannot be paid yet: ask for a start time and call change_settings with start_at."],
+    },
+    {
+      id: "retire_team_member", title: "Retire a Host or Co-host", common: "retire_team_member", kind: "write", roles: ["organizer"],
+      summary: "Retires one Host or Co-host so their key stops working at once (a Co-host's name and number are erased). Use the member id from team_overview. A retired Host key cannot be brought back; the organizer adds a new Host in the console.",
+      calls: ["team_retire"],
+      inputs: { properties: { team_ref: { type: "string", pattern: "^[0-9a-f]{10}$", ask: "Which team member should be retired? (the member id from team_overview)" } }, required: ["team_ref"] },
+      example: { team_ref: "0123456789" },
+      confirm: { phrase: "RETIRE TEAM MEMBER {team_ref}", why: "A retired key stops working at once and cannot be brought back." },
+      output: { ok: true, revoked: true },
+      idempotency: "required", ai_forbidden_exception: "Owner decision D13: the organizer's own key may retire a team member, only after the person's typed confirmation.",
     },
   ],
 

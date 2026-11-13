@@ -8,7 +8,7 @@ const W = createWorld();
 const CREDS = ["anon", "organizer", "host_link", "host_console", "game_ai_key", "other_organizer"] as const;
 type Cred = (typeof CREDS)[number];
 
-type Sample = (c: { id: string; startRound: number; token: string; payUrl: string }) => { query?: Record<string, string>; body?: unknown };
+type Sample = (c: { id: string; startRound: number; token: string; payUrl: string; hostId: string }) => { query?: Record<string, string>; body?: unknown };
 const samples: Record<string, Sample> = {
   whoami: () => ({}),
   schedule: () => ({ query: { at: new Date(Date.now() + 5 * 3600_000).toISOString() } }),
@@ -31,6 +31,8 @@ const samples: Record<string, Sample> = {
   life: () => ({}),
   reportlink: () => ({}),
   erase: () => ({ body: {} }),
+  clone: () => ({ body: {} }),
+  team_retire: (c) => ({ body: { id: c.hostId } }),
 };
 // routes that make sense on a fresh DRAFT only (everything else is probed on a paid game, so the call can really succeed)
 const DRAFT_ONLY = new Set(["create", "paylink_create"]);
@@ -59,7 +61,7 @@ for (const [name, route] of Object.entries<any>(adapter.routes)) {
       cred === "host_console" ? { "x-organizer": w.host.hostKey } :
       cred === "game_ai_key" ? { "x-organizer": w.org.aiKey } :
       { "x-organizer": w.other.key };
-    const s = samples[name]({ id: w.id, startRound: w.startRound, token: w.token, payUrl: w.payUrl });
+    const s = samples[name]({ id: w.id, startRound: w.startRound, token: w.token, payUrl: w.payUrl, hostId: String(w.host.id).slice(0, 10) });
     let path = String(route.path).replace("{game_id}", w.id).replace("{token}", w.token);
     if (s.query) path += "?" + new URLSearchParams(s.query).toString();
     const r = await W.game(route.method, path, s.body, headers, false);

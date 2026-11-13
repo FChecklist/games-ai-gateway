@@ -141,6 +141,21 @@ export const runners = {
     const r = await io.must("erase", { params: { game_id: input.game_id }, body: {} });
     return { game_id: input.game_id, result: r.json, say_key: "erased" };
   },
+
+  async clone_game(input, io) {
+    await io.must("summary", { params: { game_id: input.game_id } }); // proves the game exists and is this organizer's before anything is copied
+    const body = {};
+    if (input.start_at !== undefined) body.startRound = (await startRound(io, input.start_at)).startRound;
+    const r = await io.must("clone", { params: { game_id: input.game_id }, body }); // never withPeople: the guest list is personal data
+    const newId = r.json.id;
+    const s = (await io.must("summary", { params: { game_id: newId } })).json;
+    return { game_id: newId, result: { ...s, cloned_from: input.game_id, needs_start_time: !!r.json.needsStart, copied: Array.isArray(r.json.copied) ? r.json.copied.length : 0 }, say_key: r.json.needsStart ? "cloned_pending" : "cloned" };
+  },
+
+  async retire_team_member(input, io) {
+    const r = await io.must("team_retire", { body: { id: input.team_ref } });
+    return { result: r.json, say_key: "retired" };
+  },
 };
 
 /** One plain sentence for the organizer, built only from fixed words and numbers (never from text typed by people). */
@@ -156,6 +171,9 @@ export function say(actionId, state, ctx = {}) {
     control_pause: "The request to pause is filed. The organizer must approve it in their own console: only their browser can do it.",
     control_resume: "The request to resume is filed. The organizer must approve it in their own console.",
     control_stop: "The request to stop is filed. The organizer must approve it in their own console. Until then the game keeps running.",
+    cloned: "A new draft game was made with the same settings and prizes. It has a new game id. Nothing is paid and guests cannot see it. Next: check it with the organizer, then the payment link.",
+    cloned_pending: "A new draft game was made with the same settings and prizes, under a new game id. It has no start time yet, so it cannot be paid. Ask the organizer for the date and time and set it with change_settings.",
+    retired: "The team member is retired: their key stopped working at once. If they should come back, the organizer adds them again in the console.",
     erased: "All guest names, numbers and technical records for this game are erased. Winner records stay.",
   };
   if (k && T[k]) return T[k];

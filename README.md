@@ -59,6 +59,15 @@ The drift check is `npm run drift` (also a test, `test/drift.test.mjs`, which ad
 4. `npm test` — all suites must pass.
 5. Commit. (Deploying is a separate, owner-approved step: `docs/HOSTING_PLAN.md`.)
 
+## Complete lifecycles
+
+Three generated, linked playbooks walk a whole life, each step answering with the state, `allowed_next_actions`, `do_not` and what to say to the person:
+- `game_lifecycle`: create, configure, invite, payment (a person pays), ready, start (automatic), live, finish, post-game, close and erase within 24 hours, rerun, status and audit at every state.
+- `organizer_lifecycle`: key, team of up to 5 hosts, own games, clone, payment history, retire the key, data erase, support.
+- `host_lifecycle`: receive the key, see the game, pre-game checks, run, edge cases, end, post-game, retire.
+
+Also served: `GET /api/ai/v1/tambola/lifecycle` (state machine, stages, coverage matrix), a stage FAQ in `/faq`, and every answer carries `lifecycle` (stage, whether the state is final, where it may go). A **lifecycle coverage matrix** (stage x role x route x READY / AUTOMATIC / HUMAN / NOT_APPLICABLE / GAP) is generated into `docs/GAME_READINESS.md`; every GAP says whether the gateway alone can close it or the game would have to change (`docs/OWNER_DECISIONS_AND_RISKS.md`, D13 to D30). The gateway never invents a route: a step the game has no route for stays a GAP.
+
 ## Commands
 
 ```
@@ -73,7 +82,7 @@ The tests start the game **in memory** (no network, no real database, TEST mode)
 
 ## Folder map
 
-- `games/tambola/adapter.mjs` — the one place that says which game routes make which actions, and for which roles. `content.mjs` — playbooks, FAQ, do-nots. `runtime.mjs` — how each action runs. `extract.mjs` — the readers of the game's source. `harness/` — the local in-memory copy of the game (the game's own code, untouched) and the access probe.
+- `games/tambola/adapter.mjs` — the one place that says which game routes make which actions, and for which roles. `content.mjs` — playbooks, FAQ, do-nots. `lifecycle.mjs` — stages, state machine, coverage matrix, the three lifecycle playbooks, stage FAQ, owner decisions D13 to D30. `runtime.mjs` — how each action runs. `extract.mjs` — the readers of the game's source. `harness/` — the local in-memory copy of the game (the game's own code, untouched) and the access probe.
 - `tools/` — `generate.mjs` (the command), `build.mjs` (the cross-checks), `render.mjs` (OpenAPI, `/ai`, `/llms.txt`), `global-content.mjs` (rules shared by all games, the error catalog).
 - `src/` — the gateway: `engine.mjs` (roles, validation, confirmations, rate limits, idempotency, hypermedia answers), `worker.mjs` (Cloudflare Worker entry), `node-server.mjs`, `schema.mjs`, `security.mjs`.
 - `samples/` — a recorded run of the scripted organizer and host (28 calls, keys masked), made by `node tools/record-samples.mjs`.
@@ -96,6 +105,8 @@ Keys are never stored: the gateway passes the caller's key to the game and keeps
 | `docs` | owner's wording rules (the system, Corporate Tambola, Rs), the FAQ numbers equal the code, the game's own facts are shown, no stale action names, no input can carry personal data |
 | `contract` | every action x role against the real game code, the envelope, the public pages, state changes as time passes, cancel and erase |
 | `agent` | a scripted assistant that knows no endpoint follows only `allowed_next_actions` and the served playbooks through the whole organizer flow and the whole host flow |
+| `lifecycle-static` | the state machine, coverage matrix, playbooks, FAQ and docs agree; every GAP names an owner decision; the AI never pays, publishes or picks winners |
+| `lifecycle` | the scripted assistant walks the whole game, organizer and Host lifecycles against the real game code (with people doing the human parts), plus clone, retire, wrong role, skipped confirmation, paying and personal-data negatives |
 | `negative` | paying, co-host actions, forged or skipped confirmation, wrong role, personal data, prompt injection, rate limits, key leakage: all refused |
 
 ## Add another game

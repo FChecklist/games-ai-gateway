@@ -1,5 +1,6 @@
 // RENDER the generated documents from the registry: openapi.json, the first-read /ai page, /llms.txt and the worker bundle.
 // Nothing here is typed by hand about a game: it all comes from registry.json.
+import { renderLifecycle } from "./render-lifecycle.mjs";
 const API = "/api/ai/v1";
 const SKIP = new Set(["ask", "free_text", "no_links", "allow_empty", "atLeastOneOf"]);
 
@@ -35,6 +36,7 @@ export function renderOpenApi(reg) {
   for (const g of Object.values(reg.games)) {
     paths[`${API}/${g.id}`] = { get: { operationId: `${g.id}_overview`, summary: `${g.title}: overview and first step`, responses: { 200: { description: "Overview" } } } };
     paths[`${API}/${g.id}/actions`] = { get: { operationId: `${g.id}_actions`, summary: `${g.title}: the action list`, responses: { 200: { description: "Actions" } } } };
+    paths[`${API}/${g.id}/lifecycle`] = { get: { operationId: `${g.id}_lifecycle`, summary: `${g.title}: the whole life of a game, the organizer and the Host (state machine, coverage matrix, FAQ per stage)`, responses: { 200: { description: "Lifecycle" } } } };
     paths[`${API}/${g.id}/faq`] = { get: { operationId: `${g.id}_faq`, summary: `${g.title}: FAQ`, responses: { 200: { description: "FAQ" } } } };
     for (const a of g.actions) {
       const params = a.idempotency === "none" ? [] : [{ name: "Idempotency-Key", in: "header", required: a.idempotency === "required", schema: { type: "string", minLength: 8, maxLength: 64 } }];
@@ -62,7 +64,7 @@ export function renderOpenApi(reg) {
     components: {
       securitySchemes: { bearerAuth: { type: "http", scheme: "bearer", description: "The organizer key (ctk_...) or the host key (cth_...). Passed to the game, never stored by the gateway." } },
       schemas: {
-        Envelope: { type: "object", required: ["ok", "state", "say_to_organizer", "allowed_next_actions", "do_not"], properties: { ok: { type: "boolean" }, action: { type: "string" }, game: { type: "string" }, game_id: { type: ["string", "null"] }, role: { type: ["string", "null"] }, state: { type: "string" }, result: { type: "object" }, error: { $ref: "#/components/schemas/Error" }, untrusted_fields: { type: "array", items: { type: "string" } }, say_to_organizer: { type: "string" }, allowed_next_actions: { type: "array", items: { $ref: "#/components/schemas/NextAction" } }, do_not: { type: "array", items: { type: "string" } }, request_id: { type: "string" } } },
+        Envelope: { type: "object", required: ["ok", "state", "say_to_organizer", "allowed_next_actions", "do_not"], properties: { ok: { type: "boolean" }, action: { type: "string" }, game: { type: "string" }, game_id: { type: ["string", "null"] }, role: { type: ["string", "null"] }, state: { type: "string" }, result: { type: "object" }, error: { $ref: "#/components/schemas/Error" }, untrusted_fields: { type: "array", items: { type: "string" } }, say_to_organizer: { type: "string" }, allowed_next_actions: { type: "array", items: { $ref: "#/components/schemas/NextAction" } }, say_to_host: { type: "string" }, lifecycle: { type: "object", properties: { stage: { type: "string" }, terminal: { type: "boolean" }, may_become: { type: "array", items: { type: "object" } }, playbooks: { type: "array", items: { type: "string" } } } }, do_not: { type: "array", items: { type: "string" } }, request_id: { type: "string" } } },
         NextAction: { type: "object", properties: { action: { type: "string" }, title: { type: "string" }, why: { type: "string" }, method: { enum: ["GET", "POST"] }, endpoint: { type: "string" }, required_inputs: { type: "array", items: { type: "object" } }, optional_inputs: { type: "array", items: { type: "object" } }, needs_person_confirmation: { type: "boolean" }, idempotency_key: { type: "object" } } },
         Error: { type: "object", properties: { code: { enum: reg.error_catalog.map((e) => e.code) }, message: { type: "string" }, retryable: { type: "boolean" }, recovery: { type: "array", items: { type: "string" } }, details: { type: "object" } } },
       },
@@ -100,15 +102,17 @@ export function renderAiPage(reg) {
     P(`## 2. ${g.title}`, "", `Readiness: **${g.readiness}**. States: ${Object.entries(g.states).map(([k, v]) => `\`${k}\` (${v})`).join("; ")}`, "");
     P("### Game rules to keep in mind", "", ...g.do_not.map((r) => `- ${r}`), "");
     for (const pb of g.playbooks) {
-      P(`### Playbook: ${pb.title}`, "", `Who: ${pb.who}. Goal: ${pb.goal}`, "");
+      P(`### Playbook \`${pb.id}\`: ${pb.title}`, "", `Who: ${pb.who}. Goal: ${pb.goal}${pb.related?.length ? ` Linked playbooks: ${pb.related.map((x) => `\`${x}\``).join(", ")}.` : ""}`, "");
       for (const s of pb.steps) {
-        P(`**Step ${s.n}. ${s.title}**` + (s.action ? ` , call \`${s.action}\`` : " , no call, ask the person"), "");
+        P(`**Step ${s.n}. ${s.title}**` + (s.by ? ` (stage ${s.stage}, by ${s.by})` : "") + (s.action ? ` , call \`${s.action}\`` : s.by === "human" ? " , no call: a person does this" : s.by === "system" ? " , no call: the system does this by itself" : " , no call, ask the person"), "");
+        if (s.do_not?.length) P("Do not:", ...s.do_not.map((d) => `- ${d}`), "");
         if (s.ask?.length) P("Ask exactly:", ...s.ask.map((q) => `- "${q}"`), "");
         P(`Say: ${s.say}`, "", `Expect: ${s.expect}`, "");
         if (s.on_error?.length) P("If it goes wrong:", ...s.on_error.map((e) => `- \`${e.code}\`: ${e.do}`), "");
         if (s.action) P(`Next: the answer's \`allowed_next_actions\` leads to step ${s.n + 1 <= pb.steps.length ? s.n + 1 : "the end"}.`, "");
       }
     }
+    P(...renderLifecycle(g, { level: 3 }));
     P("### Action reference", "");
     for (const a of g.actions) {
       P(`#### \`${a.id}\`: ${a.title}`, "", `${a.summary}`, "",
@@ -131,7 +135,7 @@ export function renderAiPage(reg) {
     P("### The game's own public facts (word for word; only the first person is changed to \"the system\")", "", ...g.facts.map((f) => `${f.n}. **${f.topic}.** ${f.say}`), "");
     P("### The game's own rules for how to speak", "", ...g.fact_rules.map((r) => `- ${r}`), "");
   }
-  P("## 3. Where things are", "", "- This page: `/ai`. Short index: `/llms.txt`. Machine-readable: `/openapi.json`.", `- API: \`${reg.api_base}\`. Per game: \`${reg.api_base}/<game>/actions\`, \`.../faq\`, \`.../playbooks\`.`, "");
+  P("## 3. Where things are", "", "- This page: `/ai`. Short index: `/llms.txt`. Machine-readable: `/openapi.json`.", `- API: \`${reg.api_base}\`. Per game: \`${reg.api_base}/<game>/actions\`, \`.../faq\`, \`.../playbooks\`, \`.../lifecycle\`.`, "");
   return L.join("\n");
 }
 

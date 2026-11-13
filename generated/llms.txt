@@ -18,7 +18,7 @@
 
 ## Games
 
-- Corporate Tambola (READY): /api/ai/v1/tambola; 23 actions; roles: organizer, host
+- Corporate Tambola (READY): /api/ai/v1/tambola; 25 actions; roles: organizer, host
 
 ## How a call works
 
