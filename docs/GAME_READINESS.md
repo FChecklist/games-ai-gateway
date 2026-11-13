@@ -1,9 +1,11 @@
 # Game readiness: can the gateway let an AI organize or host this game?
 
+The AI hand-over rule (owner): before the start the AI does the work except payment; live steps are never pressed by the AI, which gives the person the game's own page and says what to press (for a game run by the clock there is no button, and it says so); the AI never pays; publishing consent and a new Host's e-mail and mobile stay human. Details: `OWNER_DECISIONS_AND_RISKS.md`.
+
 How to read this. READY means: the gateway has an adapter for the game, the generated documents come from its code, and the contract tests, the simulated organizer and host, and the negative tests all pass against a local copy of it. Only Corporate Tambola is READY. PARTLY means the game has the routes the shared action list needs but the adapter, harness and tests do not exist yet, or a known difference stops one of the shared actions. NOT READY means a needed route is missing.
 
 Evidence used, so nobody has to guess where a statement comes from:
-- **[tested]** run by this project against the real Corporate Tambola code (79 tests, including three full lifecycle walks: the game, the organizer and the Host).
+- **[tested]** run by this project against the real Corporate Tambola code (103 tests, including three full lifecycle walks: the game, the organizer and the Host, the six approved additions and the AI hand-over rule).
 - **[code]** measured by this project: every route the Tambola adapter uses was looked up in each other game's source (`apps/edge/src/worker.ts` and the files beside it) and fingerprinted. All 21 routes exist in all six games. Where the fingerprints are equal the code is identical.
 - **[boss]** taken from the boss session's survey (`AI shared action list.md`, 2026-11-13) and **not re-checked** here. The survey read code too, and made no live calls.
 - **Nothing was run against a live site and no other game was started.**
@@ -12,7 +14,7 @@ Evidence used, so nobody has to guess where a statement comes from:
 
 | Game | Verdict | One-line reason |
 |---|---|---|
-| Corporate Tambola | **READY** (phase 1, as far as the game allows) | adapter, harness, 79 tests pass (all three lifecycles walked); 25 actions; start is automatic, calls and claims are done by the software and the phones |
+| Corporate Tambola | **READY** (phase 1, as far as the game allows) | adapter, harness, 103 tests pass (all three lifecycles walked); 30 actions; start is automatic, calls and claims are done by the software and the phones; pause and stop are pressed by the organizer (the AI hands over the page) |
 | Bingo | **PARTLY** | all 21 routes exist; create, settings, summary, control, results and prizes differ from Tambola; call speed 12 only [boss]; ID-only join depends on a live flag [boss] |
 | Snakes and Ladders | **PARTLY** (weakest) | routes exist; call speed must be exactly 10 and the size cap is 2000, while its own AI guide says otherwise [boss]; older consent flow in places [boss] |
 | Tic Tac Toe | **PARTLY** | has real pause, resume, end and settle routes, but only for a master key or a direct host, and the classic start needs the organizer's browser [boss] |
@@ -89,11 +91,11 @@ Stage x role x route x status, for the whole game, the organizer and the Host. G
 
 | Lifecycle | READY | AUTOMATIC | HUMAN | NOT_APPLICABLE | GAP |
 |---|---|---|---|---|---|
-| game | 30 | 7 | 8 | 1 | 10 |
-| organizer | 15 | 0 | 7 | 0 | 7 |
-| host | 16 | 1 | 4 | 0 | 5 |
+| game | 33 | 7 | 8 | 1 | 7 |
+| organizer | 17 | 0 | 7 | 0 | 5 |
+| host | 17 | 1 | 4 | 0 | 4 |
 
-**Gaps that can be solved inside the gateway only (the game already has the route; the owner still decides):** G08, G50, G53, O04, O20, H05.
+**Gaps that can be solved inside the gateway only (the game already has the route; the owner still decides):** none left. The six that were open (G08, G50, G53, O04, O20, H05) were approved by the owner and are READY.
 
 **Gaps that need a change in the game's code (owner decision; the engine is frozen):** G07, G13, G18, G32, G40, G41, G52, O05, O08, O18, O23, O27, H11, H15, H18, H25.
 
@@ -107,13 +109,13 @@ Stage x role x route x status, for the whole game, the organizer and the Host. G
 
 | State | Stage | What can happen next (by whom, through what) |
 |---|---|---|
-| `no_game` | create | organizer: create_game -> draft (new game id); organizer: clone_game -> draft (new game id) |
-| `draft` | configure | organizer: change_settings -> draft; organizer: set_guest_invites -> draft; organizer: create_payment_link -> draft; human: a person pays on the payment page (the payment publishes and schedules the game) -> scheduled; human: the organizer publishes the game in the console (needs their own e-mail, mobile and tick-boxes) -> awaiting_payment; organizer: cancel_game -> cancelled; organizer: clone_game -> draft (new game id); system: an unpublished draft is forgotten after 30 days -> no_game |
-| `awaiting_payment` | payment | organizer: change_settings -> awaiting_payment; organizer: set_guest_invites -> awaiting_payment; organizer: create_payment_link -> awaiting_payment; human: a person pays on the payment page -> scheduled; system: nobody paid before the start time -> did_not_start; organizer: cancel_game -> cancelled; organizer: clone_game -> draft (new game id) |
-| `scheduled` | ready | organizer: change_settings -> scheduled; organizer: set_guest_invites -> scheduled; organizer or host: announce -> scheduled; organizer or host: request_game_control -> scheduled; system: the start time arrives -> running; organizer: cancel_game -> cancelled; organizer: clone_game -> draft (new game id) |
-| `running` | live | organizer or host: announce -> running; organizer or host: mark_prize_given -> running; organizer or host: request_game_control -> running; human: the organizer approves a pause or resume in their own console -> running; human: the organizer approves a stop in their own console -> ended; system: the game is over -> ended; organizer: clone_game -> draft (new game id) |
+| `no_game` | create | organizer: create_game -> draft (new game id); organizer: clone_game -> draft (new game id); organizer: request_fresh_ai_key -> no_game |
+| `draft` | configure | organizer: change_settings -> draft; organizer: set_guest_invites -> draft; organizer: change_extra_settings -> draft; organizer: create_payment_link -> draft; human: a person pays on the payment page (the payment publishes and schedules the game) -> scheduled; human: the organizer publishes the game in the console (needs their own e-mail, mobile and tick-boxes) -> awaiting_payment; organizer: cancel_game -> cancelled; organizer: clone_game -> draft (new game id); system: an unpublished draft is forgotten after 30 days -> no_game |
+| `awaiting_payment` | payment | organizer: change_settings -> awaiting_payment; organizer: set_guest_invites -> awaiting_payment; organizer: change_extra_settings -> awaiting_payment; organizer: create_payment_link -> awaiting_payment; human: a person pays on the payment page -> scheduled; system: nobody paid before the start time -> did_not_start; organizer: cancel_game -> cancelled; organizer: clone_game -> draft (new game id) |
+| `scheduled` | ready | organizer: change_settings -> scheduled; organizer: set_guest_invites -> scheduled; organizer: change_extra_settings -> scheduled; organizer or host: announce -> scheduled; organizer or host: live_handover -> scheduled; system: the start time arrives -> running; organizer: cancel_game -> cancelled; organizer: clone_game -> draft (new game id) |
+| `running` | live | organizer or host: announce -> running; organizer or host: mark_prize_given -> running; organizer or host: live_handover -> running; human: the organizer presses pause or resume in their own console -> running; human: the organizer presses stop in their own console -> ended; system: the game is over -> ended; organizer: clone_game -> draft (new game id) |
 | `ended` (final) | post_game | organizer or host: mark_prize_given -> ended; organizer: erase_guest_data -> ended; system: guest data is erased within 24 hours of the end -> ended; organizer: clone_game -> draft (new game id) |
-| `cancelled` (final) | close | organizer: erase_guest_data -> cancelled; organizer: clone_game -> draft (new game id); organizer: create_game -> draft (new game id) |
+| `cancelled` | close | organizer: reopen_game -> scheduled; organizer: erase_guest_data -> cancelled; organizer: clone_game -> draft (new game id); organizer: create_game -> draft (new game id) |
 | `did_not_start` (final) | close | organizer: clone_game -> draft (new game id); organizer: create_game -> draft (new game id) |
 
 ### Matrix: game lifecycle
@@ -127,7 +129,7 @@ Stage x role x route x status, for the whole game, the organizer and the Host. G
 | G05 | configure | Change name, start time, size, speed, tickets, rounds, tie rule | organizer | `GET /api/z/schedule`<br>`PATCH /api/z/{game_id}/settings`<br>`GET /api/z/{game_id}/summary` | READY |  |
 | G06 | configure | Set the prizes (the list replaces the old one) | organizer | `GET /api/z/schedule`<br>`PATCH /api/z/{game_id}/settings`<br>`GET /api/z/{game_id}/summary` | READY |  |
 | G07 | configure | Set the language of the game | organizer | (none) | GAP | needs a game change, D20 |
-| G08 | configure | Set who can join (anyone with the link or only a list), breaks, opening and closing moments, brand strip, host-calling mode, Co-host limit | organizer | `PATCH /api/z/{id}/settings` | GAP | inside the gateway only, D15 |
+| G08 | configure | Set who can join (anyone with the link or only a list), breaks, opening and closing moments, brand strip, host-calling mode, Co-host limit | organizer | `PATCH /api/z/{game_id}/settings`<br>`GET /api/z/{game_id}/summary` | READY | D15 |
 | G09 | invite | Switch guest invitations on or off, how many each guest may invite, which kinds of guests | organizer | `PATCH /api/z/{game_id}/settings`<br>`GET /api/z/{game_id}/summary` | READY |  |
 | G10 | invite | Get the guest link to share (links.guest in the game status) | organizer | `GET /api/z/{game_id}/summary`<br>`GET /api/z/{game_id}/life` | READY |  |
 | G11 | invite | See how many guests have joined (ticket ids only) | organizer, host | `GET /api/z/{game_id}/participants` | READY |  |
@@ -147,8 +149,8 @@ Stage x role x route x status, for the whole game, the organizer and the Host. G
 | G25 | start | The game starts at its start time | system | (none) | AUTOMATIC |  |
 | G26 | live | Numbers are called by the software from a public random source | system | (none) | AUTOMATIC |  |
 | G27 | live | A guest claims a prize and an organizer approves or rejects the claim | guest | (none) | NOT_APPLICABLE |  |
-| G28 | live | Ask to pause, resume or stop the game | organizer, host | `POST /api/z/{game_id}/control/request` | READY |  |
-| G29 | live | Approve a pause, resume or stop in the organizer's own console | human | (none) | HUMAN | D4 |
+| G28 | live | Hand over a pause, resume or stop: the AI gives the person the game's own page and says what to press | organizer, host | `GET /api/z/{game_id}/summary` | READY |  |
+| G29 | live | Press pause, resume or stop in the organizer's own console | human | (none) | HUMAN | D4 |
 | G30 | live | See the open pause and stop requests | organizer | `GET /api/z/{game_id}/control/request` | READY |  |
 | G31 | live | Read which prizes have been won so far | organizer, host | `GET /api/z/{game_id}/results` | READY |  |
 | G32 | live | A Host presses the next number (host-calling mode) | host | (none) | GAP | needs a game change, D27 |
@@ -169,13 +171,13 @@ Stage x role x route x status, for the whole game, the organizer and the Host. G
 | G47 | close | Forget one guest by mobile number | human | `POST /api/z/{id}/forget` | HUMAN |  |
 | G48 | rerun | Run it again: a new draft like this game (never with the guest list) | organizer | `GET /api/z/schedule`<br>`GET /api/z/{game_id}/summary`<br>`POST /api/z/{game_id}/clone` | READY | D14 |
 | G49 | rerun | Copy the guest list into the new game | human | `POST /api/z/{id}/reuse` | HUMAN |  |
-| G50 | rerun | Reopen a cancelled game | organizer | `POST /api/z/{id}/reopen` | GAP | inside the gateway only, D17 |
+| G50 | rerun | Reopen a cancelled paid game at a new date | organizer | `GET /api/z/{game_id}/summary`<br>`GET /api/z/schedule`<br>`POST /api/z/{game_id}/reopen` | READY | D17 |
 | G51 | status_audit | Know where the game stands at every step: state, allowed next actions, do not, what to say | organizer, host | `GET /api/z/{game_id}/summary`<br>`GET /api/z/{game_id}/life` | READY |  |
 | G52 | status_audit | See the AI's calls in the game's own audit trail | organizer | (none) | GAP | needs a game change, D6 |
 | G54 | start | The Host opens the game and sees the start time | host | `GET /api/z/{game_id}/summary`<br>`GET /api/z/{game_id}/life` | READY |  |
 | G55 | start | See how many guests have joined before the start | organizer, host | `GET /api/z/{game_id}/participants` | READY |  |
 | G56 | post_game | See when the game ended and when guest data is erased | organizer, host | `GET /api/z/{game_id}/life` | READY |  |
-| G53 | status_audit | Read the gateway's own activity log | organizer | (none) | GAP | inside the gateway only, D28 |
+| G53 | status_audit | Read the gateway's own activity log | organizer | `GET /api/z/{game_id}/summary` | READY | D28 |
 
 ### Matrix: organizer lifecycle
 
@@ -183,8 +185,8 @@ Stage x role x route x status, for the whole game, the organizer and the Host. G
 |---|---|---|---|---|---|---|
 | O01 | key_and_signin | Sign up or sign in and get the organizer key | human | `POST /api/start` | HUMAN |  |
 | O02 | key_and_signin | Give the key to the AI assistant | human | (none) | HUMAN | D7 |
-| O03 | key_and_signin | Check that the key works and which role it has | organizer, host | `GET /api/whoami` | READY |  |
-| O04 | key_and_signin | Use a safer, game-limited AI key instead of the master key | organizer | `POST /api/org/ai/fresh` | GAP | inside the gateway only, D16 |
+| O03 | key_and_signin | Check that the key works, which role it has and whether it is the limited AI key | organizer, host | `GET /api/whoami` | READY |  |
+| O04 | key_and_signin | Use the game's own safer AI key (cta_) instead of the organizer key, and ask for a fresh 24-hour one | organizer | `POST /api/org/ai/fresh` | READY | D16 |
 | O05 | key_and_signin | A master key that expires or has limited rights | organizer | (none) | GAP | needs a game change, D24 |
 | O06 | team | See the team: how many Hosts and Co-hosts and whether each finished set-up | organizer | `GET /api/org/team` | READY |  |
 | O07 | team | Add a Host (name and e-mail or mobile; up to 5 Hosts) | human | `POST /api/org/host` | HUMAN | D23 |
@@ -200,7 +202,7 @@ Stage x role x route x status, for the whole game, the organizer and the Host. G
 | O17 | payments | Pay a game | human | (none) | HUMAN |  |
 | O18 | payments | Payment history and receipts across games | organizer | (none) | GAP | needs a game change, D19 |
 | O19 | key_care | Retire, rotate or revoke the organizer's keys and AI links | human | `POST /api/org/keys/revoke` | HUMAN | D7 |
-| O20 | key_care | Read the list of the organizer's own sign-in keys (ids and dates) | organizer | `GET /api/org/keys` | GAP | inside the gateway only, D18 |
+| O20 | key_care | Read the list of the organizer's own sign-in keys (ids and dates) | organizer | `GET /api/org/keys` | READY | D18 |
 | O21 | key_care | Limits: calls per minute per key, a typed confirmation lasts 10 minutes, keys are never stored | system | The gateway enforces them and lists them on /ai (section 1). | READY |  |
 | O22 | data | Erase the guest data of a game | organizer | `GET /api/z/{game_id}/summary`<br>`POST /api/z/{game_id}/erase` | READY |  |
 | O23 | data | Export the organizer's own data | organizer | (none) | GAP | needs a game change, D22 |
@@ -219,19 +221,19 @@ Stage x role x route x status, for the whole game, the organizer and the Host. G
 | H02 | receive | The Host accepts the role | human | `POST /api/org/role/accept` | HUMAN |  |
 | H03 | receive | Check the host key | host | `GET /api/whoami` | READY |  |
 | H04 | assigned | Open the game the organizer named (by game id) | host | `GET /api/z/{game_id}/summary`<br>`GET /api/z/{game_id}/life` | READY |  |
-| H05 | assigned | List the games that the organizer's account has | host | `GET /api/history` | GAP | inside the gateway only, D30 |
+| H05 | assigned | List the published games of the organizer's account | host | `GET /api/history` | READY | D30 |
 | H06 | prechecks | See how many guests have joined | host | `GET /api/z/{game_id}/participants` | READY |  |
 | H07 | prechecks | Check the start time and that the game is paid and scheduled | host | `GET /api/z/{game_id}/summary`<br>`GET /api/z/{game_id}/life` | READY |  |
 | H08 | prechecks | See when the game ends and when data is erased | host | `GET /api/z/{game_id}/life` | READY |  |
 | H09 | prechecks | Send a short message to every phone | host | `POST /api/z/{game_id}/announce` | READY |  |
 | H10 | run | Numbers are called by the software | system | (none) | AUTOMATIC |  |
 | H11 | run | Press the next number in host-calling mode | host | (none) | GAP | needs a game change, D27 |
-| H12 | run | Ask the organizer to pause, resume or stop | host | `POST /api/z/{game_id}/control/request` | READY |  |
-| H13 | run | The organizer approves the request in their own console | human | (none) | HUMAN | D4 |
+| H12 | run | Hand over a pause, resume or stop: give the person the page and say what to press | host | `GET /api/z/{game_id}/summary` | READY |  |
+| H13 | run | The organizer presses it in their own console | human | (none) | HUMAN | D4 |
 | H14 | run | Read the winners so far (ticket level) | host | `GET /api/z/{game_id}/results` | READY |  |
 | H15 | edge_cases | Settle a dispute or review a claim | host | (none) | GAP | needs a game change, D25 |
 | H16 | edge_cases | Remove a guest or add a late guest | human | (none) | HUMAN |  |
-| H17 | edge_cases | Something is wrong: ask for a pause or a stop | host | `POST /api/z/{game_id}/control/request` | READY |  |
+| H17 | edge_cases | Something is wrong: hand over a pause or a stop to the person | host | `GET /api/z/{game_id}/summary` | READY |  |
 | H18 | handover | Hand the Host job to another Host, or leave the game | host | (none) | GAP | needs a game change, D26 |
 | H19 | end | See that the game has ended | host | `GET /api/z/{game_id}/summary`<br>`GET /api/z/{game_id}/life` | READY |  |
 | H20 | end | See the prizes won | host | `GET /api/z/{game_id}/prizes` | READY |  |

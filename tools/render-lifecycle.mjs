@@ -50,7 +50,7 @@ export function renderReadinessBlock(g) {
     "Stage x role x route x status, for the whole game, the organizer and the Host. Generated from the adapter and the game's code by `npm run generate`; do not edit by hand. Every route shown exists in the game; the gateway only calls routes that already exist.", "");
   L.push("| Lifecycle | " + keys.join(" | ") + " |", "|---|" + keys.map(() => "---").join("|") + "|");
   for (const [l, c] of Object.entries(lc.summary)) L.push(`| ${l} | ${keys.map((k) => c[k]).join(" | ")} |`);
-  L.push("", `**Gaps that can be solved inside the gateway only (the game already has the route; the owner still decides):** ${lc.gap_summary.gateway_only.join(", ")}.`, "",
+  L.push("", `**Gaps that can be solved inside the gateway only (the game already has the route; the owner still decides):** ${lc.gap_summary.gateway_only.length ? lc.gap_summary.gateway_only.join(", ") + "." : "none left. The six that were open (G08, G50, G53, O04, O20, H05) were approved by the owner and are READY."}`, "",
     `**Gaps that need a change in the game's code (owner decision; the engine is frozen):** ${lc.gap_summary.game_change.join(", ")}.`, "");
   L.push(...Object.entries(lc.statuses).map(([k, v]) => `- **${k}**: ${v}`), "", "### State machine", "", ...renderStateMachine(g), "");
   for (const l of Object.keys(lc.stages)) L.push(`### Matrix: ${l} lifecycle`, "", ...renderMatrixTable(g, l), "");

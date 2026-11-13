@@ -40,7 +40,7 @@ GENERATION FAILED:
  - NEW GAME ROUTE PATTERN not classified: /api/beacon/{x}/public/{x}
  - NEW GAME ACTION not classified: /api/z/{id}/logo, rehearsals, rehearsal, rehearsalclose, gamelog, changes,
    discard, checkin, checkins, presence, who, override
- - action request_game_control: the game answers 403 for a host key on control_request. The adapter must not offer it to host.
+ - action request_game_control: the game answers 403 for a host key on control_request. The adapter must not offer it to host. (Historical drift listing: this action has since been removed under the AI hand-over rule, so this item can no longer occur.)
  - The conflict "erase data" is recorded as known but no longer exists: update content.mjs.
 ```
 

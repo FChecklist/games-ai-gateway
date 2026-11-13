@@ -2,7 +2,7 @@
 // Everything it writes is derived from the game's own code or from the adapter. It FAILS (throws) when the adapter and the game disagree,
 // for example: a route the adapter uses is gone, an action is allowed for a role the game refuses, an enum no longer matches the game.
 import { fingerprintRoute, extractGlobals, extractBlock, statusStrings, normalize, extractRouteInventory, canonicalPattern } from "../games/tambola/extract.mjs";
-import { limits, doNotGlobal, errorCatalog, envelopeFields } from "./global-content.mjs";
+import { limits, doNotGlobal, handOverRule, errorCatalog, envelopeFields } from "./global-content.mjs";
 import * as lifecycleDefault from "../games/tambola/lifecycle.mjs";
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -72,6 +72,8 @@ export function buildRegistry({ adapter, content, lifecycle = lifecycleDefault, 
     houses, invite_categories: facts.invite_categories, max_invites_per_person: facts.max_invites_per_person, max_pack_people: maxPack,
     max_hosts: globals.max_hosts, max_rounds: facts.max_rounds, max_drafts: facts.max_drafts, draft_days: facts.draft_days, max_ahead_days: facts.max_ahead_days,
     paylink_ttl_days: facts.paylink_ttl_days, demo_cap: facts.demo_cap,
+    cohost_limit_min: facts.cohost_limit_min, cohost_limit_max: facts.cohost_limit_max, brand_colors: facts.brand_colors, brand_color_example: facts.brand_colors[0], brand_name_max: facts.brand_name_max,
+    opening_window_seconds: facts.opening_window_seconds, max_breaks: facts.max_breaks, max_edge_moments: facts.max_edge_moments,
     call_gaps: globals.call_gaps_seconds.join(", ").replace(/, (\d+)$/, " or $1"),
   };
   const speedEnum = adapter.actions.find((a) => a.id === "create_game").inputs.properties.calling_speed_seconds.enum;
@@ -96,6 +98,8 @@ export function buildRegistry({ adapter, content, lifecycle = lifecycleDefault, 
   const credOf = { organizer: "organizer", host: "host_link" };
   const notFoundOk = new Set(["prizegiven"]); // a 404 "no such reward" still means the key was accepted
   const hostSet = new Set(globals.host_actions);
+  const aiNever = new Set(adapter.ai_key_never ?? []);
+  const aiRefused = (c) => { const o = routes[c]?.observed_access?.game_ai_key; return o === undefined || o === 401 || o === 403 || (o === 404 && !notFoundOk.has(c)); };
   const forbiddenRe = new RegExp(globals.ai_forbidden_regex.slice(1, globals.ai_forbidden_regex.lastIndexOf("/")));
   const usedRoutes = new Set();
   for (const a of actions) {
@@ -109,6 +113,10 @@ export function buildRegistry({ adapter, content, lifecycle = lifecycleDefault, 
       }
     }
     for (const c of a.calls) usedRoutes.add(c);
+    // the game's own limited AI key (cta_) is the organizer role with fewer rights: it gets an action only when the game answers it on every route the action calls
+    a.ai_key = a.roles.includes("organizer") && !aiNever.has(a.id) && a.calls.every((c) => !aiRefused(c));
+    if (aiNever.has(a.id) && a.calls.every((c) => !aiRefused(c)) && a.roles.includes("organizer")) a.ai_key_note = "the game would allow it, the gateway never offers it to an AI key";
+    if (a.ai_key && (a.confirm?.phrase ?? "").match(/PAYMENT LINK|ERASE|CANCEL|RETIRE|FRESH AI KEY|REOPEN/)) fail(`action ${a.id} is destructive or key-related but the game answers it for the limited AI key: review before offering it (add it to ai_key_never in the adapter, or decide).`);
     if (a.kind === "write" && !a.roles.includes("host")) {
       for (const c of a.calls.filter((x) => routes[x].method !== "GET")) {
         const obs = routes[c]?.observed_access?.host_link;
@@ -125,7 +133,9 @@ export function buildRegistry({ adapter, content, lifecycle = lifecycleDefault, 
     for (const c of a.calls) {
       const p = routes[c].path.replace("{game_id}", "X").replace("{token}", "0".repeat(48));
       if (forbiddenRe.test(p) && !a.ai_forbidden_exception && !["paylink_read"].includes(c)) fail(`action ${a.id}: ${p} is in the game's list of things an AI may not do, and the adapter gives no exception with a reason.`);
-      if (/^\/api\/(checkout|payments|credit|org\/(close|keys|ai))|pay-with-credit|\/publish$|\/checkout$|\/forget$|\/settle$/.test(p)) fail(`action ${a.id}: ${p} is a payment, account or publishing route. The gateway must never call it.`);
+      if (/^\/api\/(checkout|payments|credit|org\/(close|keys\/|ai(?!\/fresh$)))|pay-with-credit|\/publish$|\/checkout$|\/forget$|\/settle$/.test(p)) fail(`action ${a.id}: ${p} is a payment, account, key-changing or publishing route. The gateway must never call it.`);
+      if (c === "keys" && routes[c].method !== "GET") fail(`action ${a.id}: the key list may only be READ (GET), never changed.`);
+      if (c === "ai_fresh" && (routes[c].method !== "POST" || !a.confirm || a.idempotency !== "required")) fail(`action ${a.id}: asking for a fresh AI key needs a typed confirmation and an Idempotency-Key.`);
     }
     for (const s of a.enforce_states ?? []) if (!(s in adapter.states)) fail(`action ${a.id}: unknown state ${s}`);
   }
@@ -147,14 +157,14 @@ export function buildRegistry({ adapter, content, lifecycle = lifecycleDefault, 
   const titles = (role) => actions.filter((a) => a.roles.includes(role) && a.id !== "check_key").map((a) => a.title.charAt(0).toLowerCase() + a.title.slice(1));
   const detected = [];
   const f8 = fact(8);
-  const phraseMap = [["make a pay link", "create_payment_link"], ["cancel a game", "cancel_game"], ["erase data", "erase_guest_data"], ["pause or stop the game", "request_game_control"]];
+  const phraseMap = [["make a pay link", "create_payment_link"], ["cancel a game", "cancel_game"], ["erase data", "erase_guest_data"]]; // "pause or stop the game" is no longer a conflict: the AI hand-over rule means the AI presses and files neither
   for (const [phrase, actionId] of phraseMap) if (f8.includes(phrase) && byId[actionId]) detected.push({ fact: 8, phrase, action: actionId });
   const known = content.knownFactConflicts.map(({ fact: f, phrase, action }) => ({ fact: f, phrase, action }));
   const key = (c) => `${c.fact}|${c.phrase}|${c.action}`;
   for (const c of detected) if (!known.some((k) => key(k) === key(c))) fail(`NEW CONFLICT between the game's public fact ${c.fact} ("${c.phrase}") and the gateway action ${c.action}. Record the owner's decision in content.mjs (knownFactConflicts) or remove the action.`);
   for (const k of known) if (!detected.some((c) => key(c) === key(k))) fail(`The conflict "${k.phrase}" is recorded as known but no longer exists: update content.mjs.`);
   const conflictText = detected.length === 0 ? "Yes. The game's public facts and this gateway agree." :
-    `Not completely. The game's public fact 8 says the AI assistant cannot ${detected.map((c) => c.phrase).join(", ")}. That sentence describes the game's own AI link. Through this gateway, with the organizer's own key, the AI can make the payment link, can cancel a game that has not started, can erase guest data when the game is over and can file a request to pause or stop, but only after the organizer has agreed and typed the confirmation sentence the system shows (the AI never pays, never publishes, and never chooses winners). The owner has to decide whether to change the public fact or to remove these steps (see the owner decisions).`;
+    `Not completely. The game's public fact 8 says the AI assistant cannot ${detected.map((c) => c.phrase).join(", ")}. That sentence describes the game's own AI link. Through this gateway, with the organizer's own key, the AI can make the payment link, can cancel a game that has not started, and can erase guest data when the game is over, but only after the organizer has agreed and typed the confirmation sentence the system shows (the AI never pays, never publishes, and never chooses winners). The owner has to decide whether to change the public fact or to remove these steps (see the owner decisions).`;
 
   const notes = adapter.commonNotes;
   const cannotList = [
@@ -163,9 +173,9 @@ export function buildRegistry({ adapter, content, lifecycle = lifecycleDefault, 
     "choose, change or predict winners, numbers or tickets (the software decides)",
     "see or send guests' names, mobile numbers or e-mails",
     "load guest lists or add hosts or co-hosts (they need personal data, so the organizer does it in the console)",
-    "pause or stop a running game by itself (it can only file a request that the organizer approves in the console)",
+    "press a live action: start the game, pause, resume, stop, next number, draw now, or approve or decide a claim (the AI gives the person the game's own page and says what to press; for a game run by the clock there is no button, and the AI says so)",
     "call numbers or claim prizes for anyone (the software and the guests' phones do that)",
-    "close the organizer's account or handle their keys",
+    "close the organizer's account, retire or replace a key, or see any key itself (the AI can list key ids and ask for a fresh AI key to be e-mailed to the organizer)",
   ].join("; ");
   Object.assign(vars, {
     price_table: `Up to ${packs.map((p) => `${p.people} people: ${inr(p.price_inr)}`).join("; ")}.`,
@@ -174,7 +184,7 @@ export function buildRegistry({ adapter, content, lifecycle = lifecycleDefault, 
     can_organizer: titles("organizer").join(", "), can_host: titles("host").join(", "),
     cannot_list: `The AI cannot ${cannotList}.`, fact_conflicts: conflictText,
     start_end: `${notes.start_game.note} ${notes.end_game.note}`,
-    not_supported: Object.entries(notes).filter(([, v]) => v.support !== "automatic" && v.support !== "request").map(([, v]) => v.note.replace("{{max_hosts}}", String(globals.max_hosts))).join(" "),
+    not_supported: Object.entries(notes).filter(([, v]) => v.support !== "automatic" && v.support !== "handover").map(([, v]) => v.note.replace("{{max_hosts}}", String(globals.max_hosts))).join(" "),
     error_table: errorCatalog.map((e) => `${e.code}: ${e.todo}`).join(" "),
   });
   for (let n = 1; n <= facts.facts.length; n++) vars[`fact:${n}`] = fact(n);
@@ -291,7 +301,7 @@ export function buildRegistry({ adapter, content, lifecycle = lifecycleDefault, 
     facts: facts.facts.map((f) => ({ ...f, say: plain(f.say) })), fact_rules: facts.fact_rules, fact_conflicts: detected.map((c) => ({ ...c, decision: content.knownFactConflicts.find((k) => key(k) === key(c)).decision })),
     playbooks, faq, lifecycle: lifecycleOut,
   };
-  return { schema_version: 1, generator_version: GENERATOR_VERSION, api_base: "/api/ai/v1", limits, do_not_global: doNotGlobal, error_catalog: errorCatalog, envelope_fields: envelopeFields, games: { [gid]: game } };
+  return { schema_version: 1, generator_version: GENERATOR_VERSION, api_base: "/api/ai/v1", limits, do_not_global: doNotGlobal, hand_over_rule: handOverRule, error_catalog: errorCatalog, envelope_fields: envelopeFields, games: { [gid]: game } };
 }
 
 export { inr, normalize };

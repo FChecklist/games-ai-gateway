@@ -33,6 +33,9 @@ const samples: Record<string, Sample> = {
   erase: () => ({ body: {} }),
   clone: () => ({ body: {} }),
   team_retire: (c) => ({ body: { id: c.hostId } }),
+  reopen: (c) => ({ body: { startRound: c.startRound } }), // the probe game is not cancelled: an allowed caller gets 409 "not cancelled", a refused one 403
+  keys: () => ({}),
+  ai_fresh: () => ({ body: {} }), // the harness has no mail key: the mail only lands in the game's own outbox
 };
 // routes that make sense on a fresh DRAFT only (everything else is probed on a paid game, so the call can really succeed)
 const DRAFT_ONLY = new Set(["create", "paylink_create"]);

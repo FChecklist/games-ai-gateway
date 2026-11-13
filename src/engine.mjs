@@ -4,10 +4,11 @@
 // Every answer, success or failure, is hypermedia: it says the current `state`, the `allowed_next_actions` (exact endpoint and inputs),
 // the `do_not` rules and a short `say_to_organizer`, so the AI cannot get lost. The API key is passed through to the game and never stored.
 import { validate, coerceQuery, shape } from "./schema.mjs";
+import { MemoryActivityStore } from "./activity.mjs";
 import { hmac, randomId, findPersonalData, cleanUntrusted, cleanPaths, personalDataProblem, makeConfirmToken, checkConfirmToken, CONFIRM_TTL_S, RateLimiter, IdempotencyStore, fingerprintInput } from "./security.mjs";
 
 export const API = "/api/ai/v1";
-const KEY_RE = /^(ctk|cth)_[0-9a-f]{48}$/;
+const KEY_RE = /^(ctk|cta|cth)_[0-9a-f]{48}$/; // organizer key, the game's own limited AI key, host key
 const LABEL_RE = /[^A-Za-z0-9 ._:+-]/g;
 const json = (body, status = 200, extra = {}) => new Response(JSON.stringify(body, null, 2), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", ...CORS, ...extra } });
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type, idempotency-key, x-ai-agent, x-ai-session", "access-control-allow-methods": "GET, POST, OPTIONS" };
@@ -17,7 +18,7 @@ class Refusal extends Error {
   constructor(code, message, { status = 400, retryable = false, recovery = [], details } = {}) { super(message); this.code = code; this.status = status; this.retryable = retryable; this.recovery = recovery; this.details = details; }
 }
 
-export function createGateway({ bundle, games, origins, fetchImpl = fetch, secret = randomId() + randomId(), clock = () => Date.now(), audit = () => {}, version = "0.1.0", timeoutMs = 15000 }) {
+export function createGateway({ bundle, games, origins, fetchImpl = fetch, secret = randomId() + randomId(), clock = () => Date.now(), audit = () => {}, activity = new MemoryActivityStore({ clock }), version = "0.1.0", timeoutMs = 15000 }) {
   const reg = bundle.registry;
   const keyLimiter = new RateLimiter({ key_minute: reg.limits.per_key_minute, write_minute: reg.limits.write_minute }, clock);
   const ipLimiter = new RateLimiter({ ip_minute: reg.limits.per_ip_minute }, clock);
@@ -29,7 +30,7 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
   // ------------------------------------------------------------ hypermedia pieces
   function nextActions(gameId, state, role, game_id, ctx) {
     const g = reg.games[gameId];
-    const ids = [...new Set([...(g.state_actions[state]?.[role] ?? []), ...(g.lifecycle?.always_actions?.[role] ?? [])])];
+    const ids = [...new Set([...(g.state_actions[state]?.[role] ?? []), ...(g.lifecycle?.always_actions?.[role] ?? [])])].filter((id) => ctx.keyKind !== "ai" || actionById(gameId, id)?.ai_key);
     return ids.map((id) => linkOf(gameId, id, game_id, ctx));
   }
   function linkOf(gameId, id, game_id, ctx) {
@@ -139,7 +140,7 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
       if (r.status >= 200 && r.status < 300) return r;
       throw mapGameError(r);
     };
-    return { call, must, refuse, role: ctx.role, now: () => ctx.serverNow ?? clock() };
+    return { call, must, refuse, role: ctx.role, keyKind: ctx.keyKind, now: () => ctx.serverNow ?? clock() };
   }
 
   function mapGameError(r) {
@@ -167,9 +168,9 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
   // ------------------------------------------------------------ authentication and role
   async function authenticate(ctx, request) {
     const m = /^Bearer\s+(\S+)$/i.exec(request.headers.get("authorization") ?? "");
-    if (!m) throw new Refusal("missing_key", "No key was sent. Send the organizer's or host's key as 'Authorization: Bearer <key>'.", { status: 401, recovery: ["Ask the organizer for their key (organizer key starts with ctk_, host key with cth_). Never ask for anything else."] });
+    if (!m) throw new Refusal("missing_key", "No key was sent. Send the organizer's or host's key as 'Authorization: Bearer <key>'.", { status: 401, recovery: ["Ask the organizer for their key (organizer key starts with ctk_, the game's limited AI key with cta_, host key with cth_). Never ask for anything else."] });
     const key = m[1];
-    if (!KEY_RE.test(key)) throw new Refusal("key_not_accepted", "This key is not an organizer key (ctk_...) or a host key (cth_...). Other keys are not accepted here.", { status: 401, recovery: ["Ask the organizer for the organizer key or the host key from their console."] });
+    if (!KEY_RE.test(key)) throw new Refusal("key_not_accepted", "This key is not an organizer key (ctk_...), an AI work key (cta_...) or a host key (cth_...). Other keys are not accepted here.", { status: 401, recovery: ["Ask the organizer for the organizer key, the AI work key or the host key from their console."] });
     ctx.key = key;
     ctx.keyId = (await hmac(secret, "key|" + key)).slice(0, 12);
     return key;
@@ -177,13 +178,14 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
 
   async function resolveRole(ctx, gameId, { fresh = false } = {}) {
     const hit = roleCache.get(ctx.keyId);
-    if (!fresh && hit && hit.exp > clock()) return hit.role;
+    if (!fresh && hit && hit.exp > clock()) { ctx.keyKind = hit.keyKind; return hit.role; }
     const r = await gameFetch(ctx, gameId, "GET", "/api/whoami", {});
     const kind = r.json?.kind;
-    const role = kind === "master" ? "organizer" : kind === "host" ? "host" : null;
+    const role = kind === "master" || kind === "ai" ? "organizer" : kind === "host" ? "host" : null;
     if (r.status !== 200 || !kind) throw new Refusal("key_not_accepted", "The game does not know this key. It may be wrong, retired or expired.", { status: 401, recovery: ["Ask the organizer to check the key in the console."] });
-    if (!role) throw new Refusal("unsupported_key_kind", `A key of kind '${kind}' cannot be used here. Only the organizer key and the host key work.`, { status: 403, recovery: ["Ask the organizer for the organizer key (ctk_) or the host key (cth_)."] });
-    roleCache.set(ctx.keyId, { role, exp: clock() + 5 * 60_000 });
+    if (!role) throw new Refusal("unsupported_key_kind", `A key of kind '${kind}' cannot be used here. Only the organizer key, the AI work key and the host key work.`, { status: 403, recovery: ["Ask the organizer for the organizer key (ctk_), the AI work key (cta_) or the host key (cth_)."] });
+    ctx.keyKind = kind === "ai" ? "ai" : kind === "host" ? "host" : "master";
+    roleCache.set(ctx.keyId, { role, keyKind: ctx.keyKind, exp: clock() + 5 * 60_000 });
     if (roleCache.size > 5000) roleCache.clear();
     return role;
   }
@@ -202,6 +204,7 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
 
     ctx.role = await resolveRole(ctx, gameId, { fresh: actionId === "check_key" }); // check_key always asks the game, so a retired key is never reported as working
     ctx.roleHeaders = reg.games[gameId].credentials[ctx.role].extra_headers;
+    if (ctx.keyKind === "ai" && !action.ai_key && action.roles.includes(ctx.role)) throw new Refusal("role_not_allowed", `This is the game's limited AI work key (cta_). It cannot do '${actionId}': the game keeps this step for the organizer's own key or the console.`, { status: 403, recovery: ["Tell the organizer this step is done in their console, or with their organizer key if they choose to give it.", "Do not ask for the organizer key unless the organizer offers it."] });
     if (!action.roles.includes(ctx.role)) throw new Refusal("role_not_allowed", `The ${ctx.role} role cannot do '${actionId}'. ${action.roles.length ? `It is for: ${action.roles.join(", ")}.` : ""}`, { status: 403, recovery: ctx.role === "host" ? ["Ask the organizer to do this step, or to use the organizer key."] : ["Tell the organizer this is not available through this API."] });
 
     // ---- input
@@ -266,7 +269,7 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
     const rt = games[gameId];
     const runner = rt.runners[actionId];
     if (!runner) throw new Refusal("not_supported", "This action is listed but not available in this version.", { status: 501 });
-    const out = await runner(input, io);
+    const out = await runner(input, io, { activity, keyId: ctx.keyId });
     ctx.game_id = out.game_id ?? ctx.game_id;
 
     // ---- shape the answer (allow-list), clean text from people, and work out the new state
@@ -276,7 +279,7 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
     let state = "no_game";
     if (ctx.game_id) { const io2 = makeIo(ctx, { calls: ["summary", "life"] }, gameId); state = (await stateOf(ctx, gameId, ctx.game_id, io2)).state; }
     ctx.state = state;
-    const say = rt.say(actionId, state, { say_key: out.say_key });
+    const say = rt.say(actionId, state, { say_key: out.say_key, say_text: out.say_text });
     const res = await envelope(ctx, { result, untrusted: [...untrusted], state, say });
     if (idemKey) idem.set(idemKey, { fp, status: res.status, body: await res.clone().text() });
     return res;
@@ -296,10 +299,12 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
       if (e instanceof Refusal) {
         if (e.state) ctx.state = e.state;
         else if (!ctx.state && ctx.game_id && ctx.role && ctx.game) { try { ctx.state = (await stateOf(ctx, ctx.game, ctx.game_id, makeIo(ctx, { calls: ["summary", "life"] }, ctx.game))).state; } catch { /* keep the default */ } } // an error also says where the game stands
+        ctx.errorCode = e.code;
         res = await fail(ctx, e);
       }
       else { res = await fail(ctx, new Refusal("internal_error", "The gateway had a problem. Nothing was changed by this call unless the answer says so. Try again; if it repeats, tell the organizer.", { status: 500, retryable: true })); audit({ t: t0, request_id: ctx.requestId, internal_error: String(e?.message ?? e).slice(0, 200) }); }
     }
+    if (ctx.actionId && ctx.role && ctx.keyId) activity.add({ keyId: ctx.keyId, action: ctx.actionId, game_id: res.status < 400 ? ctx.game_id : null, role: ctx.role, key_kind: ctx.keyKind, status: res.status, error_code: ctx.errorCode, agent: ctx.agent, replay: res.headers.get("idempotent-replay") === "true" }); // only calls of keys the game accepted: unknown keys cannot fill the log
     audit({ t: t0, ms: clock() - t0, request_id: ctx.requestId, game: ctx.game, action: ctx.actionId ?? null, role: ctx.role ?? null, game_id: ctx.game_id ?? null, key_id: ctx.keyId ?? null, agent: ctx.agent, status: res.status });
     return res;
   }
@@ -312,7 +317,7 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
     if (m === "GET" && path === "/healthz") return json({ ok: true, version });
     if (path === API) {
       if (m !== "GET") throw new Refusal("method_not_allowed", "Use GET.", { status: 405 });
-      return json({ ok: true, name: "Corporate Games AI gateway", version, read_first: "/ai", openapi: "/openapi.json", games: Object.values(reg.games).map((g) => ({ id: g.id, title: g.title, readiness: g.readiness, url: `${API}/${g.id}` })), say_to_organizer: "Read /ai first. Then choose a game and call check_key with the organizer's or host's key.", do_not: reg.do_not_global });
+      return json({ ok: true, name: "Corporate Games AI gateway", version, read_first: "/ai", hand_over_rule: reg.hand_over_rule, openapi: "/openapi.json", games: Object.values(reg.games).map((g) => ({ id: g.id, title: g.title, readiness: g.readiness, url: `${API}/${g.id}` })), say_to_organizer: "Read /ai first. Then choose a game and call check_key with the organizer's or host's key.", do_not: reg.do_not_global });
     }
     const mm = path.match(new RegExp(`^${API}/([a-z0-9-]+)(?:/(actions|faq|playbooks|lifecycle)(?:/([a-z0-9_]+))?)?$`));
     if (!mm) throw new Refusal("not_found", `Unknown address. Start at /ai or ${API}.`, { status: 404 });

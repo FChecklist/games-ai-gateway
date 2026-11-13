@@ -15,6 +15,11 @@ const SPEED = { type: "integer", enum: [6, 9, 12, 15], default: 9, ask: "How fas
 const SUMMARY_SHAPE = {
   id: true, status: true, startsAtIST: true, startMs: true, startRound: true, callSeconds: true, limit: true, whoCanJoin: true,
   tickets: true, ties: true, rounds: true, rewards: [{ pattern: true, scope: true, ordinal: true, text: "text" }],
+  // brand moments: kind, title (typed by a person) and timing only. A link, a video or a logo is never passed on to the AI.
+  coHostLimit: true, callMode: true, brandMomentsAllowed: true,
+  breaks: [{ after: true, seconds: true, kind: true, title: "text", winners: true, style: true, auto: true }],
+  opening: [{ kind: true, title: "text", seconds: true }], closing: [{ kind: true, title: "text" }], brand: { name: "text", color: true },
+  canReschedule: true, rescheduleUntilMs: true,
   invites: { on: true, per: true, cats: true }, participants: true, paid: true, payment: { status: true, paidBy: true, paidMs: true },
   pack: true, priceInr: true, payUntil: true, erasureMs: true, gameMinutes: true, name: "text", cancelled: true, didNotStart: true, waitingFor: true, startPending: true,
   links: { console: true, guest: true, bigScreen: true },
@@ -29,7 +34,12 @@ export default {
   credentials: {
     organizer: { game_key_kind: "master", prefix: "ctk_", extra_headers: {} },
     host: { game_key_kind: "host", prefix: "cth_", extra_headers: { "x-ct-link": "1" } },
+    // The game's own AI work key (owner decision D16): the organizer role with fewer rights. The game itself refuses it payment links, cancel, erase, clone, reopen and every key or team step.
+    // It is not a third role: the gateway lists only the actions the game really accepts for it (observed by the access probe).
+    ai: { game_key_kind: "ai", prefix: "cta_", role: "organizer", extra_headers: {} },
   },
+  // Actions the limited AI key must NEVER get, even if the game would one day allow them: money, cancelling, erasing, copying, reopening, and every key or team step.
+  ai_key_never: ["create_payment_link", "share_payment_link", "cancel_game_preview", "cancel_game", "erase_guest_data", "clone_game", "retire_team_member", "reopen_game", "list_signin_keys", "request_fresh_ai_key"],
 
   // The game's own source blocks this adapter relies on. `start` is a unique piece of text on the first line of the block.
   routes: {
@@ -44,7 +54,6 @@ export default {
     paylink_read: { method: "GET", path: "/api/paylink/{token}", file: "pay", start: "const plm = p.match(/^\\/api\\/paylink\\/" },
     cancel_preview: { method: "GET", path: "/api/z/{game_id}/cancel-preview", file: "worker", start: 'action === "cancel-preview" && req.method === "GET"' },
     cancel: { method: "POST", path: "/api/z/{game_id}/cancel", file: "worker", start: 'action === "cancel" && req.method === "POST"' },
-    control_request: { method: "POST", path: "/api/z/{game_id}/control/request", file: "worker", start: 'if (sub === "/request" && req.method === "POST")' },
     control_requests: { method: "GET", path: "/api/z/{game_id}/control/request", file: "worker", start: 'if (sub === "/request" && req.method === "GET")' },
     participants: { method: "GET", path: "/api/z/{game_id}/participants", file: "worker", start: 'action === "participants" && req.method === "GET"' },
     results: { method: "GET", path: "/api/z/{game_id}/results", file: "worker", start: 'action === "results" && req.method === "GET"' },
@@ -56,6 +65,9 @@ export default {
     erase: { method: "POST", path: "/api/z/{game_id}/erase", file: "worker", start: 'action === "erase" && req.method === "POST"' },
     clone: { method: "POST", path: "/api/z/{game_id}/clone", file: "worker", start: 'action === "clone" && req.method === "POST"' },
     team_retire: { method: "POST", path: "/api/org/team/retire", file: "worker", start: 'req.method === "POST" && p === "/api/org/team/retire"' },
+    reopen: { method: "POST", path: "/api/z/{game_id}/reopen", file: "worker", start: 'action === "reopen" && req.method === "POST"' },
+    keys: { method: "GET", path: "/api/org/keys", file: "worker", start: 'req.method === "GET" && p === "/api/org/keys"' },
+    ai_fresh: { method: "POST", path: "/api/org/ai/fresh", file: "worker", start: 'req.method === "POST" && p === "/api/org/ai/fresh"' },
   },
 
   // EVERY route of the game must be either used above or named here with a reason. A NEW route in the game that is in neither list makes
@@ -64,13 +76,13 @@ export default {
     excluded_actions: {
       join: "guest action (mobile number)", claims: "guest action", bogey: "guest action", settle: "nobody may set winners", info: "public settings, covered by game_status", reuse: "copies guest lists (personal data)", roster: "loads guest names and numbers (personal data)", publish: "needs the organizer's own e-mail, mobile and tick-boxes: human only",
       unbind: "needs a guest's seat to free a phone (personal data handling), later", seats: "guest action", names: "guest names (personal data)", mark: "marks a guest as organizer/host: later", won: "guest action", over: "guest action", invites: "guest action", vote: "guest action", confirm: "winner's own details",
-      myprizes: "winner's own details", person: "one guest's details (personal data)", forget: "deletes one guest by mobile number (personal data)", cohost: "Co-host header", reopen: "moves a cancelled paid game: credit rules, owner decision D17", leave: "guest's own right", datareq: "guest's own right",
+      myprizes: "winner's own details", person: "one guest's details (personal data)", forget: "deletes one guest by mobile number (personal data)", cohost: "Co-host header", leave: "guest's own right", datareq: "guest's own right",
     },
     excluded_prefixes: [
       ["/api/auth/", "sign-in is a human step"], ["/api/start", "sign-up is a human step"], ["/api/org", "account, keys, hosts and co-hosts: the organizer's console (they need personal data)"], ["/api/checkout", "payments are never made by the AI"], ["/api/payments/", "payments are never made by the AI"], ["/api/proforma", "payments"],
       ["/api/purge", "owner only"], ["/api/lifecycle/", "scheduler only"], ["/api/inbound-email", "mail service only"], ["/api/notices", "site news"], ["/api/z/suggestions", "suggestion board: later"], ["/api/z/ai-manifest", "the game's own AI link manual, replaced by this gateway"],
       ["/api/owner/", "platform owner only"], ["/api/invoice/", "invoices: human"], ["/api/credit-note/", "invoices: human"], ["/api/report/", "report link: secret, goes to the organizer's e-mail"], ["/api/paylink/", "the public pay page (used by the payer, never by the AI), except the read of its status"],
-      ["/api/z/{id}/people", "guest lists (personal data)"], ["/api/z/{id}/waiting", "guest lists (personal data)"], ["/api/z/{id}/me", "guest action"], ["/api/z/{id}/control", "control: used through control_request"],
+      ["/api/z/{id}/people", "guest lists (personal data)"], ["/api/z/{id}/waiting", "guest lists (personal data)"], ["/api/z/{id}/me", "guest action"], ["/api/z/{id}/control", "control: pause, resume and stop are live actions that only a person presses (AI hand-over rule); the AI only reads the open requests (control_requests) and hands over the page"],
     ],
   },
 
@@ -98,13 +110,13 @@ export default {
 
   // What each role can do in each state: this is the "allowed_next_actions" that every answer carries.
   stateActions: {
-    no_game: { organizer: ["list_games", "plan_start_time", "create_game", "team_overview"], host: ["game_status"] },
-    draft: { organizer: ["game_status", "change_settings", "set_guest_invites", "create_payment_link", "share_payment_link", "payment_status", "cancel_game_preview", "cancel_game", "clone_game", "list_games"], host: ["game_status"] },
-    awaiting_payment: { organizer: ["game_status", "change_settings", "set_guest_invites", "create_payment_link", "share_payment_link", "payment_status", "cancel_game_preview", "cancel_game", "clone_game"], host: ["game_status"] },
-    scheduled: { organizer: ["game_status", "payment_status", "change_settings", "set_guest_invites", "list_guests", "announce", "request_game_control", "cancel_game_preview", "cancel_game", "clone_game", "game_timeline"], host: ["game_status", "list_guests", "announce", "game_timeline", "request_game_control"] },
-    running: { organizer: ["game_status", "list_guests", "announce", "game_results", "list_prizes", "mark_prize_given", "request_game_control", "list_game_control_requests", "clone_game", "game_timeline"], host: ["game_status", "list_guests", "announce", "game_results", "list_prizes", "mark_prize_given", "request_game_control", "game_timeline"] },
+    no_game: { organizer: ["list_games", "plan_start_time", "create_game", "team_overview", "list_signin_keys", "request_fresh_ai_key"], host: ["game_status"] },
+    draft: { organizer: ["game_status", "change_settings", "change_extra_settings", "set_guest_invites", "create_payment_link", "share_payment_link", "payment_status", "cancel_game_preview", "cancel_game", "clone_game", "list_games"], host: ["game_status"] },
+    awaiting_payment: { organizer: ["game_status", "change_settings", "change_extra_settings", "set_guest_invites", "create_payment_link", "share_payment_link", "payment_status", "cancel_game_preview", "cancel_game", "clone_game"], host: ["game_status"] },
+    scheduled: { organizer: ["game_status", "payment_status", "change_settings", "change_extra_settings", "set_guest_invites", "list_guests", "announce", "live_handover", "cancel_game_preview", "cancel_game", "clone_game", "game_timeline"], host: ["game_status", "list_guests", "announce", "game_timeline", "live_handover"] },
+    running: { organizer: ["game_status", "list_guests", "announce", "game_results", "list_prizes", "mark_prize_given", "live_handover", "list_game_control_requests", "clone_game", "game_timeline"], host: ["game_status", "list_guests", "announce", "game_results", "list_prizes", "mark_prize_given", "live_handover", "game_timeline"] },
     ended: { organizer: ["game_status", "game_results", "list_prizes", "mark_prize_given", "report_link_status", "game_timeline", "clone_game", "erase_guest_data"], host: ["game_status", "game_results", "list_prizes", "mark_prize_given", "report_link_status", "game_timeline"] },
-    cancelled: { organizer: ["game_status", "cancel_game_preview", "erase_guest_data", "clone_game", "list_games", "create_game"], host: ["game_status"] },
+    cancelled: { organizer: ["game_status", "cancel_game_preview", "reopen_game", "erase_guest_data", "clone_game", "list_games", "create_game"], host: ["game_status"] },
     did_not_start: { organizer: ["game_status", "clone_game", "list_games", "create_game"], host: ["game_status"] },
   },
 
@@ -113,12 +125,12 @@ export default {
       id: "check_key", title: "Check the key and the role", common: "check_key", kind: "read", roles: ["organizer", "host"],
       summary: "Tells you which role the key has (organizer or host). Call this first.",
       calls: ["whoami"], inputs: { properties: {}, required: [] }, example: {},
-      output: { role: true },
+      output: { role: true, key_kind: true, limited: true },
       states: ["any"],
     },
     {
-      id: "list_games", title: "List the organizer's games", common: "list_games", kind: "read", roles: ["organizer"],
-      summary: "Lists the organizer's recent games with their start time and number of guests.",
+      id: "list_games", title: "List the games", common: "list_games", kind: "read", roles: ["organizer", "host"],
+      summary: "Lists the recent games of the organizer's account with their start time and number of guests. A Host sees only the published games (no drafts) and nothing more about them. Guest names and numbers are never shown.",
       calls: ["history"], inputs: { properties: {}, required: [] }, example: {},
       output: { engagements: [{ id: true, created_ms: true, start_round: true, call_seconds: true, closed: true, draft: true, participants: true, startsAtIST: true }], retentionDays: true },
     },
@@ -272,13 +284,13 @@ export default {
       output: { ok: true, sent: { id: true, text: "text", at: true }, cleared: true }, idempotency: "required",
     },
     {
-      id: "request_game_control", title: "Ask to pause, resume or stop the game", common: "end_or_delete_game", kind: "write", roles: ["organizer", "host"],
-      summary: "Files a request to pause, resume or stop. The organizer approves it in their own console: only their browser can sign it. Stopping cannot be undone.",
-      calls: ["control_request"],
-      inputs: { properties: { game_id: GAME_ID, action: { type: "string", enum: ["pause", "resume", "stop"], ask: "Pause, resume or stop the game?" }, note: { type: "string", maxLength: 100, ask: "Optional short reason (no personal data).", free_text: true } }, required: ["game_id", "action"] },
-      example: { game_id: "{{game_id}}", action: "pause" },
-      confirm: { phrase: "STOP GAME {game_id}", when: { action: "stop" }, why: "Stopping ends the game for everyone." },
-      output: { ok: true, message: true }, idempotency: "required", ai_forbidden_exception: "The game only records a request; the organizer approves it in the console. Stop needs the person's confirmation.",
+      id: "live_handover", title: "Hand a live step to the person (the AI presses nothing)", common: "end_or_delete_game", kind: "read", roles: ["organizer", "host"],
+      summary: "AI hand-over rule. Live steps (start the game, pause, resume, stop, next number, draw now, approve or decide a claim) are never pressed by the AI and nothing is filed in the game. This gives you the game's own page address and the one sentence to say: what the person must press and when. For a game run by the clock (Corporate Tambola) there is no button for start, numbers or claims: it says so and gives the live game page to watch.",
+      calls: ["summary"],
+      inputs: { properties: { game_id: GAME_ID, step: { type: "string", enum: ["start", "pause", "resume", "stop", "next_number", "draw_now", "decide_claim"], ask: "Which live step is it: start, pause, resume, stop, next number, draw now or a claim?" } }, required: ["game_id", "step"] },
+      example: { game_id: "{{game_id}}", step: "pause" },
+      output: { step: true, ai_presses: true, clock_run: true, who_presses: true, press: true, handover_url: true, watch_url: true },
+      ai_forbidden_exception: "Read only: the AI hands the person the game's own page. It presses nothing, files nothing and pays nothing.",
     },
     {
       id: "list_game_control_requests", title: "Open pause/stop requests", common: "list_control_requests", kind: "read", roles: ["organizer"],
@@ -326,14 +338,96 @@ export default {
       output: { ok: true, revoked: true },
       idempotency: "required", ai_forbidden_exception: "Owner decision D13: the organizer's own key may retire a team member, only after the person's typed confirmation.",
     },
+    {
+      id: "change_extra_settings", title: "Set who can join, brand moments, brand strip, host-calling and Co-host limit", common: "change_extra_settings", kind: "write", roles: ["organizer"],
+      summary: "Sets the other settings the game already has, before the game starts: who can join, breaks during the game, the opening and closing moment, the company name and colour on the tickets, who calls the numbers, and how many people a Co-host may list. Each list (breaks, opening, closing) REPLACES the old one. Only plain messages and lucky draws can be set here: no links, videos or logos.",
+      calls: ["settings", "summary"],
+      inputs: {
+        properties: {
+          game_id: GAME_ID,
+          who_can_join: { type: "string", enum: ["anyone", "list"], ask: "Who may join: anyone who has the guest link (anyone), or only people on a list that the organizer loads in the console (list)?" },
+          cohost_limit: { type: "integer", minimum: "{{cohost_limit_min}}", maximum: "{{cohost_limit_max}}", ask: "How many people may each Co-host list ({{cohost_limit_min}} to {{cohost_limit_max}})?" },
+          breaks: {
+            type: "array", maxItems: "{{max_breaks}}", ask: "Which breaks during the game? (a short message or a lucky draw; leave the list empty to remove all breaks)",
+            items: { type: "object", additionalProperties: false, required: ["kind", "title"], properties: {
+              kind: { type: "string", enum: ["speech", "lucky"], ask: "A message for the guests (speech) or a lucky draw (lucky)?" },
+              title: { type: "string", maxLength: 80, ask: "A short title (no names, numbers or links).", free_text: true, no_links: true },
+              seconds: { type: "integer", minimum: 15, maximum: 600, ask: "How long should the break last, in seconds (15 to 600, in steps of 3)? Leave it out for 60." },
+              after: { type: "integer", minimum: 1, maximum: 89, ask: "After how many numbers have been called (1 to 89)? Leave it out and the system spreads the breaks evenly." },
+              winners: { type: "integer", enum: [1, 3, 5, 10], ask: "A lucky draw picks 1, 3, 5 or 10 people. How many?" },
+              style: { type: "string", enum: ["draw", "scratch"], ask: "A lucky draw is shown as a draw or as a scratch card?" },
+            } },
+          },
+          opening: {
+            type: "array", maxItems: "{{max_edge_moments}}", ask: "What should be shown to the guests before the first number? (a short message; leave the list empty to remove it)",
+            items: { type: "object", additionalProperties: false, required: ["kind", "title"], properties: {
+              kind: { type: "string", enum: ["speech"], ask: "Only a message (speech) can be set through this API." },
+              title: { type: "string", maxLength: 80, ask: "The message (no names, numbers or links).", free_text: true, no_links: true },
+              seconds: { type: "integer", minimum: 15, maximum: "{{opening_window_seconds}}", ask: "How many seconds (15 to {{opening_window_seconds}}, in steps of 3)? Leave it out for 60." },
+            } },
+          },
+          closing: {
+            type: "array", maxItems: "{{max_edge_moments}}", ask: "What should be shown on the final screen? (a short message; leave the list empty to remove it)",
+            items: { type: "object", additionalProperties: false, required: ["kind", "title"], properties: {
+              kind: { type: "string", enum: ["speech"], ask: "Only a message (speech) can be set through this API." },
+              title: { type: "string", maxLength: 80, ask: "The message (no names, numbers or links).", free_text: true, no_links: true },
+            } },
+          },
+          brand_name: { type: "string", maxLength: "{{brand_name_max}}", ask: "The company name to show on every ticket (at most {{brand_name_max}} characters). Needs a brand_color too.", free_text: true, no_links: true },
+          brand_color: { type: "string", enum: "{{brand_colors}}", ask: "Which brand colour? Pick one of the colours listed." },
+          remove_brand: { type: "boolean", ask: "Remove the company name and colour from the tickets? (true removes it; a logo set in the console is removed too)" },
+          call_mode: { type: "string", enum: ["auto", "host"], ask: "Who calls the numbers: the software (auto, recommended) or a Host who presses a button for every number (host)?" },
+        },
+        required: ["game_id"], atLeastOneOf: ["who_can_join", "cohost_limit", "breaks", "opening", "closing", "brand_name", "brand_color", "remove_brand", "call_mode"],
+      },
+      example: { game_id: "{{game_id}}", who_can_join: "anyone", brand_name: "Acme", brand_color: "{{brand_color_example}}" },
+      confirm: { phrase: "SET HOST CALLING {game_id}", when: { call_mode: "host" }, why: "In host-calling mode the game waits for a Host to press a button for every number. If nobody presses, the game stalls. The AI cannot press it." },
+      output: SUMMARY_SHAPE, idempotency: "recommended",
+      do_not: ["Never put a link, a video, a logo, a name or a number in any of these fields.", "Read the game first (game_status): a break, opening or closing moment with a link, a video or slides that the organizer set in the console cannot be kept by this action, so it is refused rather than removed.", "Host-calling mode makes the game wait for a person at a Host's browser for every number: do not suggest it unless the organizer asks for it."],
+    },
+    {
+      id: "reopen_game", title: "Move a cancelled paid game to a new date (reopen)", common: "reopen_game", kind: "write", roles: ["organizer"],
+      summary: "Brings a CANCELLED game back at a new start time. Only a game that was paid is possible, within 365 days of the payment. The payment stays with the game: nothing more is due and nothing is paid by the AI. Guests who had joined must join again.",
+      calls: ["summary", "schedule", "reopen"],
+      inputs: { properties: { game_id: GAME_ID, start_at: { ...START_AT, ask: "On which date and at what time should the reopened game start? (include the time zone; it must be within 365 days of the payment)" } }, required: ["game_id", "start_at"] },
+      example: { game_id: "{{game_id}}", start_at: "{{start_at}}" },
+      confirm: { phrase: "REOPEN GAME {game_id}", why: "Reopening moves the money (the credit the cancel made) back onto this game." },
+      output: SUMMARY_SHAPE, idempotency: "required", enforce_states: ["cancelled"], ai_forbidden_exception: "Owner decision D17: the organizer's own key may reopen a cancelled paid game after the person's typed confirmation. The AI never pays: the game moves the existing credit.",
+      do_not: ["Never reopen unless the organizer asked for it.", "If the game was never paid, reopening is not possible: use clone_game for a new draft."],
+    },
+    {
+      id: "list_activity", title: "What did the AI do? (the gateway's own activity log)", common: "activity_log", kind: "read", roles: ["organizer"], local: true,
+      summary: "Lists the latest calls made through this gateway: time, action, game id, which kind of key, and the result. Never the key, never what was sent. Give a game id to see every call that worked on that game (also by Host keys and the safer AI key); leave it out to see this key's own calls. The log is kept in the gateway's memory only and is lost when the gateway restarts.",
+      calls: ["summary"],
+      inputs: { properties: { game_id: { ...GAME_ID, ask: "Optional: only the calls that worked on this game." }, limit: { type: "integer", minimum: 1, maximum: 100, default: 50, ask: "How many of the latest calls (1 to 100)?" } }, required: [] },
+      example: {},
+      output: { entries: [{ at: true, action: true, game_id: true, role: true, key_kind: true, status: true, ok: true, error_code: true, agent: "text", replay: true }], count: true, kept: true, note: true },
+      ai_forbidden_exception: "Read only: the gateway's own log of calls, without keys or inputs.",
+    },
+    {
+      id: "list_signin_keys", title: "List the organizer's sign-in keys (ids and dates only)", common: "list_keys", kind: "read", roles: ["organizer"],
+      summary: "Shows the organizer's own sign-in keys: an id, the kind (organizer key, AI link, ...), whether it is retired, when it was made, and which one is being used right now. Never the keys themselves. Retiring or replacing a key is done by the organizer in the console.",
+      calls: ["keys"], inputs: { properties: {}, required: [] }, example: {},
+      output: { keys: [{ id: true, kind: true, revoked: true, created_ms: true, created_at: true, thisOne: true }] },
+      ai_forbidden_exception: "Owner decision D18: a read-only list of key ids and dates. The gateway never calls the routes that retire, replace or show a key.",
+    },
+    {
+      id: "request_fresh_ai_key", title: "Ask the game to e-mail the organizer a fresh 24-hour AI key", common: "fresh_ai_key", kind: "write", roles: ["organizer"],
+      summary: "The game e-mails the organizer a new AI work key that works for 24 hours (a safer key than the organizer key: it cannot pay, cancel, erase or manage keys and the team). The key goes to the organizer's e-mail ONLY: the AI never sees it. The organizer pastes it into the conversation themself.",
+      calls: ["ai_fresh"], inputs: { properties: {}, required: [] }, example: {},
+      confirm: { phrase: "SEND ME A FRESH AI KEY", why: "The game makes a new key and e-mails it to the organizer. At most 5 fresh keys can be open at once." },
+      output: { ok: true, sent: true, expiresMs: true },
+      idempotency: "required", ai_forbidden_exception: "Owner decision D16: the organizer's own key may ask for a fresh, limited AI key to be e-mailed to the organizer. The key is never shown to the AI.",
+      do_not: ["Never ask the organizer to read the new key aloud in a place others can see; it goes to their e-mail only.", "The new key is NOT shown by this API."],
+    },
   ],
 
   // Things the system must say with a number from the game's own code. {{...}} is filled by the generator from the game.
   // The common (cross-game) action list and where Corporate Tambola cannot do it:
   commonNotes: {
-    start_game: { support: "automatic", note: "A paid game starts by itself at its start time. There is no start button." },
-    end_game: { support: "request", note: "The organizer approves a stop request in their console (request_game_control). Before the start, cancel_game ends it." },
-    run_calls_and_claims: { support: "not_applicable", note: "Numbers are drawn by the software from a public random source and winners are decided by the guests' phones. No person, host or AI calls numbers or claims for anyone." },
+    start_game: { support: "automatic", note: "A paid game starts by itself at its start time. There is no start button: the AI starts nothing and gives the person the live game page to watch (live_handover)." },
+    end_game: { support: "handover", note: "The AI never presses stop, pause or resume. It calls live_handover, gives the organizer the console page and says what to press; only the organizer presses it. Before the start, cancel_game ends it." },
+    run_calls_and_claims: { support: "not_applicable", note: "Numbers are drawn by the software from a public random source and winners are decided by the guests' phones. No person, host or AI calls numbers or claims for anyone, so there is no next-number or claim button to hand over." },
     create_invites: { support: "partial", note: "set_guest_invites switches guest invitations on. Personal invite lists (names and numbers) are loaded by the organizer in the console; the gateway never handles personal data." },
     publish: { support: "human_only", note: "Publishing needs the organizer's own e-mail, mobile number and tick-boxes. The payment link publishes and starts the paid game, so the AI does not need to publish." },
     pay: { support: "forbidden", note: "The AI never pays. A person pays on the payment page through Razorpay (IT Services by Rajat Agarwal)." },

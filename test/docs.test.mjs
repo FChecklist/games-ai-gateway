@@ -97,8 +97,8 @@ test("/llms.txt and /ai list every playbook and every action, and point to the O
 });
 
 test("every irreversible action says so and needs confirmation; every write that can be repeated needs an Idempotency-Key", () => {
-  for (const a of g.actions.filter((x) => x.confirm)) assert.ok(a.confirm.phrase && /\{|[a-z]/.test(a.confirm.phrase));
-  const must = ["create_payment_link", "cancel_game", "erase_guest_data", "announce", "request_game_control"];
+  for (const a of g.actions.filter((x) => x.confirm)) assert.ok(a.confirm.phrase && /\{|[A-Za-z]/.test(a.confirm.phrase));
+  const must = ["create_payment_link", "cancel_game", "erase_guest_data", "announce"];
   for (const id of must) assert.equal(g.actions.find((a) => a.id === id).idempotency, "required", `${id} must require an Idempotency-Key`);
   for (const id of ["create_payment_link", "cancel_game", "erase_guest_data"]) assert.ok(g.actions.find((a) => a.id === id).confirm, `${id} must need a typed confirmation`);
 });

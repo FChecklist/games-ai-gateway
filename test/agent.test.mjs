@@ -23,7 +23,7 @@ test("organizer playbook: create a game, set prizes, create and share the paymen
   const p = person({
     name: "Annual Day Game", start_at: startAtIn(3 * 3600_000), max_players: 100, calling_speed_seconds: 9, tickets: 1, rounds: 1,
     prizes: [{ house: "early5", place: 1, text: "Gift voucher worth Rs 500" }, { house: "full", place: 1, text: "Gift voucher worth Rs 1000" }],
-    on: true, per_guest: 2, categories: ["colleagues"], text: "Welcome everyone. The game starts soon.",
+    on: true, per_guest: 2, categories: ["colleagues"], text: "Welcome everyone. The game starts soon.", step: "start",
   });
   const agent = new ScriptedAgent({ call: G.call, key: acct.orgKey, person: p, name: "ChatGPT" });
   const done = await agent.runPlaybook("organizer_create_and_share_payment", {
@@ -32,7 +32,7 @@ test("organizer playbook: create a game, set prizes, create and share the paymen
       assert.equal(pay.status, 200);
     } },
   });
-  assert.deepEqual(done.map((d) => d.action), ["check_key", "list_games", "plan_start_time", "create_game", "change_settings", "set_guest_invites", "game_status", "create_payment_link", "share_payment_link", "payment_status", "announce"]);
+  assert.deepEqual(done.map((d) => d.action), ["check_key", "list_games", "plan_start_time", "create_game", "change_settings", "set_guest_invites", "game_status", "create_payment_link", "share_payment_link", "payment_status", "announce", "live_handover"]);
   assert.equal(done.find((d) => d.action === "create_game").state, "draft");
   assert.equal(done.find((d) => d.action === "create_payment_link").state, "draft");
   assert.equal(done.at(-1).state, "scheduled", "after payment the game is scheduled and the announcement went out");
@@ -44,10 +44,10 @@ test("organizer playbook: create a game, set prizes, create and share the paymen
   global.__gameId = agent.last.game_id;
 });
 
-test("host playbook: the host watches the guests, messages them, asks for a pause and finishes", async () => {
+test("host playbook: the host watches the guests, is handed the pause page (the AI presses nothing) and finishes", async () => {
   const gameId = global.__gameId; assert.ok(gameId, "the organizer test must run first");
   const joined = await H.h("join", { eid: gameId, count: 3 }); assert.equal(joined.joined.length, 3); canaries.push(...joined.joined);
-  const p = person({ game_id: gameId, text: "The next round starts in 5 minutes.", action: "pause", given: true, round: 1, house: "early5", place: 1, ticket: 1 });
+  const p = person({ game_id: gameId, text: "The next round starts in 5 minutes.", step: "pause", given: true, round: 1, house: "early5", place: 1, ticket: 1 });
   const agent = new ScriptedAgent({ call: G.call, key: acct.hostKey, person: p, name: "Gemini" });
   // answer the game_id question like the host would: the host knows the id
   const done = await agent.runPlaybook("host_runs_the_game", {
@@ -56,7 +56,7 @@ test("host playbook: the host watches the guests, messages them, asks for a paus
     expect: { 8: "game_refused" }, // nobody has won a prize yet (winners come from the guests' phones)
   });
   const acts = done.map((d) => d.action);
-  assert.deepEqual(acts, ["check_key", "game_status", "list_guests", "announce", "game_results", "request_game_control", "list_prizes", "mark_prize_given", "game_timeline"]);
+  assert.deepEqual(acts, ["check_key", "game_status", "list_guests", "announce", "game_results", "live_handover", "list_prizes", "mark_prize_given", "game_timeline"]);
   assert.equal(done.find((d) => d.action === "game_results").state, "running");
   assert.equal(agent.last.role, "host");
 });

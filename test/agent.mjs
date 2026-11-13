@@ -116,7 +116,7 @@ export async function paidGame({ H, call, key, name = "Fixture Game", startInMs 
   const person = {
     answers: { name, start_at: startAtIn(startInMs), max_players: 100, calling_speed_seconds: 9, tickets: 1, rounds: 1,
       prizes: [{ house: "early5", place: 1, text: "Gift voucher worth Rs 500" }, { house: "full", place: 1, text: "Gift voucher worth Rs 1000" }],
-      on: true, per_guest: 2, categories: ["colleagues"], text: "Welcome everyone." },
+      on: true, per_guest: 2, categories: ["colleagues"], text: "Welcome everyone.", step: "start" },
     ask: async (f, ask) => { throw new Error(`asked ${f}: ${ask}`); }, confirm: async (p) => p,
   };
   const agent = new ScriptedAgent({ call, key, person, name: "Fixture" });

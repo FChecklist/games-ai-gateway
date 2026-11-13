@@ -40,6 +40,14 @@ const out = {
   max_ahead_days: life.MAX_AHEAD_MS / 86_400_000,
   draft_days: worker.DRAFT_DAYS,
   cohost_limit_default: people.COHOST_LIMIT_DEFAULT,
+  cohost_limit_min: people.COHOST_LIMIT_MIN,
+  cohost_limit_max: people.COHOST_LIMIT_MAX,
+  brand_colors: cfg.BRAND_COLORS,
+  brand_name_max: cfg.BRAND_NAME_MAX,
+  opening_window_seconds: cfg.OPENING_WINDOW_SECONDS,
+  lucky_winners: cfg.LUCKY_WINNERS,
+  max_breaks: cfg.maxMidFor(2), // the most with 2 tickets per person; the game itself checks the real limit for the game's tickets
+  max_edge_moments: cfg.maxEdgeFor(2),
   pause_max_participants: control.PAUSE_MAX_PARTICIPANTS,
 };
 console.log(JSON.stringify(out, null, 2));

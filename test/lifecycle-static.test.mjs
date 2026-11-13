@@ -91,7 +91,7 @@ test("the owner's wording and the engine freeze hold for the lifecycle text", ()
   assert.ok(!/(?<!Corporate )Tambola/.test(text), "Corporate Tambola, never Tambola alone");
   assert.ok(!/\$\s?\d|USD|dollar/i.test(text), "money is Rs");
   assert.ok(!/INR\s?\d/.test(text), "money is Rs");
-  assert.ok(lc.gap_summary.game_change.length > 0 && lc.gap_summary.gateway_only.length > 0);
+  assert.ok(lc.gap_summary.game_change.length > 0);
 });
 
 test("the readiness report and the decisions list contain the generated lifecycle blocks, row by row", () => {
@@ -110,4 +110,44 @@ test("the /ai page and /openapi.json show the lifecycles", () => {
   const api = bundle.openapi.paths;
   assert.ok(api["/api/ai/v1/tambola/lifecycle"], "lifecycle path in OpenAPI");
   assert.ok(bundle.openapi.components.schemas.Envelope.properties.lifecycle && bundle.openapi.components.schemas.Envelope.properties.say_to_host);
+});
+
+test("the six gateway-only gaps approved by the owner are READY, with the decisions marked done; the twelve game-change gaps are still held", () => {
+  const row = (id) => lc.matrix.find((r) => r.id === id);
+  const six = { G08: ["change_extra_settings", "D15"], G50: ["reopen_game", "D17"], G53: ["list_activity", "D28"], O04: ["request_fresh_ai_key", "D16"], O20: ["list_signin_keys", "D18"], H05: ["list_games", "D30"] };
+  for (const [id, [action, decision]] of Object.entries(six)) {
+    assert.equal(row(id).status, "READY", id); assert.equal(row(id).action, action, id); assert.equal(row(id).decision, decision, id);
+    assert.equal(lc.decisions[decision].kind, "done", decision);
+    assert.ok(actionIds.has(action), action);
+  }
+  assert.deepEqual(lc.gap_summary.gateway_only, [], "no gateway-only gap is left");
+  assert.deepEqual([...lc.gap_summary.game_change].sort(), ["G07", "G13", "G18", "G32", "G40", "G41", "G52", "H11", "H15", "H18", "H25", "O05", "O08", "O18", "O23", "O27"].sort(), "the game-change gaps are unchanged: the engine is frozen");
+});
+
+test("the game's limited AI key (cta_): the registry says which actions it may use, and never money, cancel, erase, copy, reopen, keys or the team", () => {
+  assert.equal(g.credentials.ai.prefix, "cta_"); assert.equal(g.credentials.ai.role, "organizer");
+  const never = ["create_payment_link", "share_payment_link", "cancel_game", "cancel_game_preview", "erase_guest_data", "clone_game", "retire_team_member", "reopen_game", "list_signin_keys", "request_fresh_ai_key"];
+  for (const a of g.actions) {
+    if (never.includes(a.id)) assert.equal(a.ai_key, false, `${a.id} must not be offered to the limited key`);
+    if (!a.roles.includes("organizer")) assert.equal(a.ai_key, false, `${a.id} is not an organizer action`);
+  }
+  const mayUse = g.actions.filter((a) => a.ai_key).map((a) => a.id);
+  for (const id of ["check_key", "create_game", "change_settings", "change_extra_settings", "set_guest_invites", "announce", "list_activity", "game_status", "live_handover"]) assert.ok(mayUse.includes(id), `${id} should be usable with the limited key`);
+  // the access probe says what the game really answers the limited key
+  for (const a of g.actions.filter((x) => x.ai_key)) for (const c of a.calls) assert.ok(![401, 403].includes(g.routes[c].observed_access.game_ai_key), `${a.id}: the game refuses the limited key on ${c}`);
+});
+
+test("the new routes are the approved ones and nothing else: the key list is READ-only, the fresh AI key is typed-confirmed, reopen moves existing credit only", () => {
+  assert.equal(g.routes.keys.method, "GET"); assert.equal(g.routes.keys.path, "/api/org/keys");
+  assert.equal(g.routes.ai_fresh.method, "POST"); assert.equal(g.routes.ai_fresh.path, "/api/org/ai/fresh");
+  const fresh = g.actions.find((a) => a.id === "request_fresh_ai_key"); assert.ok(fresh.confirm && fresh.idempotency === "required");
+  const reopen = g.actions.find((a) => a.id === "reopen_game"); assert.ok(reopen.confirm && reopen.idempotency === "required"); assert.deepEqual(reopen.enforce_states, ["cancelled"]);
+  assert.ok(g.actions.find((a) => a.id === "change_extra_settings").confirm.when.call_mode === "host", "host-calling mode needs the typed sentence");
+  // no other organizer, key or payment route is used
+  const used = Object.values(g.routes).map((r) => `${r.method} ${r.path}`);
+  for (const bad of ["POST /api/org/keys/revoke", "POST /api/org/ai", "POST /api/org/ai/replace", "GET /api/org/ai/link", "POST /api/org/close"]) assert.ok(!used.includes(bad), bad);
+  const props = g.actions.find((a) => a.id === "change_extra_settings").inputs.properties;
+  const fieldNames = []; const walk = (o) => { if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) { if (k === "properties") Object.keys(v).forEach((n) => fieldNames.push(n)); walk(v); } }; walk(props);
+  assert.ok(fieldNames.length > 10 && !fieldNames.some((n) => /mediaUrl|logo|url|link|video|image/i.test(n)), `no field that could carry a link, a video or a logo: ${fieldNames}`);
+  assert.deepEqual(props.breaks.items.properties.kind.enum, ["speech", "lucky"]); assert.deepEqual(props.opening.items.properties.kind.enum, ["speech"]);
 });

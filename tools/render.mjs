@@ -27,6 +27,9 @@ function shapeToSchema(spec) {
   return { type: "object", properties: Object.fromEntries(Object.entries(spec).map(([k, v]) => [k, shapeToSchema(v)])) };
 }
 
+/** The owner's one top-level rule as one paragraph (used in the OpenAPI description). */
+function handOverText(reg) { return `${reg.hand_over_rule.name.toUpperCase()}: ${reg.hand_over_rule.points.join(" ")}`; }
+
 export function renderOpenApi(reg) {
   const paths = {
     "/ai": { get: { operationId: "readFirst", summary: "First-read page for AI assistants (Markdown)", responses: { 200: { description: "Markdown", content: { "text/markdown": { schema: { type: "string" } } } } } } },
@@ -58,11 +61,11 @@ export function renderOpenApi(reg) {
   }
   return {
     openapi: "3.1.0",
-    info: { title: "Corporate Games AI gateway", version: String(reg.schema_version) + ".0", description: "One key-based API through which AI assistants organise and host Corporate Games. GENERATED from the games' own code: do not edit. Read /ai first." },
+    info: { title: "Corporate Games AI gateway", version: String(reg.schema_version) + ".0", description: "One key-based API through which AI assistants organise and host Corporate Games. GENERATED from the games' own code: do not edit. Read /ai first. " + handOverText(reg), "x-ai-hand-over-rule": reg.hand_over_rule.points },
     servers: [{ url: "/" }],
     paths,
     components: {
-      securitySchemes: { bearerAuth: { type: "http", scheme: "bearer", description: "The organizer key (ctk_...) or the host key (cth_...). Passed to the game, never stored by the gateway." } },
+      securitySchemes: { bearerAuth: { type: "http", scheme: "bearer", description: "The organizer key (ctk_...), the game's limited AI work key (cta_...) or the host key (cth_...). Passed to the game, never stored by the gateway." } },
       schemas: {
         Envelope: { type: "object", required: ["ok", "state", "say_to_organizer", "allowed_next_actions", "do_not"], properties: { ok: { type: "boolean" }, action: { type: "string" }, game: { type: "string" }, game_id: { type: ["string", "null"] }, role: { type: ["string", "null"] }, state: { type: "string" }, result: { type: "object" }, error: { $ref: "#/components/schemas/Error" }, untrusted_fields: { type: "array", items: { type: "string" } }, say_to_organizer: { type: "string" }, allowed_next_actions: { type: "array", items: { $ref: "#/components/schemas/NextAction" } }, say_to_host: { type: "string" }, lifecycle: { type: "object", properties: { stage: { type: "string" }, terminal: { type: "boolean" }, may_become: { type: "array", items: { type: "object" } }, playbooks: { type: "array", items: { type: "string" } } } }, do_not: { type: "array", items: { type: "string" } }, request_id: { type: "string" } } },
         NextAction: { type: "object", properties: { action: { type: "string" }, title: { type: "string" }, why: { type: "string" }, method: { enum: ["GET", "POST"] }, endpoint: { type: "string" }, required_inputs: { type: "array", items: { type: "object" } }, optional_inputs: { type: "array", items: { type: "object" } }, needs_person_confirmation: { type: "boolean" }, idempotency_key: { type: "object" } } },
@@ -86,10 +89,11 @@ export function renderAiPage(reg) {
     "> Generated from the games' own code. Do not edit by hand. The same facts are in `/openapi.json` (machine-readable) and `/llms.txt` (short index).", "",
     "## 0. Read this first", "",
     "You are helping a real person, the **organizer** of a company event or a **host** who helps run it. You work through ONE key-based API. You never see guests' personal data and you never pay. Every answer of the API tells you where the game stands (`state`), what you may do next (`allowed_next_actions`, with the exact address and inputs), what you must not do (`do_not`) and one sentence to say to the person (`say_to_organizer`). **Follow `allowed_next_actions` and you cannot get lost.**", "",
+    `### ${reg.hand_over_rule.name} (the owner's fixed rule: read it first)`, "", ...reg.hand_over_rule.points.map((p, i) => `${i + 1}. ${p}`), "",
     "### The rules that never change", "", ...reg.do_not_global.map((r) => `- ${r}`), "",
     "## 1. How to call the API", "",
     `- Base address: \`${reg.api_base}\` on this site. Start with \`GET ${reg.api_base}\`.`,
-    "- Key: header `Authorization: Bearer <key>`. The organizer key starts with `ctk_`, the host key with `cth_`. The gateway passes the key to the game and never stores it.",
+    "- Key: header `Authorization: Bearer <key>`. The organizer key starts with `ctk_`, the game's limited AI work key with `cta_` (it cannot pay, cancel, erase, copy, reopen or handle keys and the team) and the host key with `cth_`. The gateway passes the key to the game and never stores it.",
     "- Say who you are: header `X-AI-Agent: ChatGPT` (or Gemini, Claude, Grok...). The game records every call as `AI: <name>` in its audit trail.",
     "- Reads use `GET` (inputs in the address). Everything that changes something uses `POST` with a JSON body.",
     "- Steps that must not happen twice need a header `Idempotency-Key` (8 to 64 characters, any new unique text). Use the same key to retry the same step safely.",
@@ -142,8 +146,9 @@ export function renderAiPage(reg) {
 export function renderLlmsTxt(reg) {
   const L = ["# Corporate Games AI gateway", "", "> One key-based API through which AI assistants organise and host Corporate Games for a person. No personal data, no payments by the AI. Read /ai first.", "",
     "## Start here", "", "- [Instructions for AI assistants](/ai): rules, step-by-step playbooks, every action, FAQ", "- [OpenAPI description](/openapi.json): machine-readable", `- [API root](${reg.api_base}): games and the first step`, "",
+    `## ${reg.hand_over_rule.name} (fixed by the owner)`, "", ...reg.hand_over_rule.points.map((p, i) => `${i + 1}. ${p}`), "",
     "## Rules in one breath", "", ...reg.do_not_global.map((r) => `- ${r}`), "", "## Games", ""];
   for (const g of Object.values(reg.games)) L.push(`- ${g.title} (${g.readiness}): ${reg.api_base}/${g.id}; ${g.actions.length} actions; roles: organizer, host`);
-  L.push("", "## How a call works", "", "- Header `Authorization: Bearer <organizer key ctk_ or host key cth_>` and `X-AI-Agent: <your name>`.", "- Every answer lists `allowed_next_actions`: follow them.", "- Irreversible steps need the person's typed confirmation.");
+  L.push("", "## How a call works", "", "- Header `Authorization: Bearer <organizer key ctk_, AI work key cta_ or host key cth_>` and `X-AI-Agent: <your name>`.", "- Every answer lists `allowed_next_actions`: follow them.", "- Irreversible steps need the person's typed confirmation.");
   return L.join("\n") + "\n";
 }

@@ -33,13 +33,13 @@ test("PAY: the AI cannot pay in any way: no such action exists, and the gateway 
   const evil = await act(A.orgKey, "share_payment_link", { game_id: gid, payment_link_url: "https://evil.example/paylink.html?t=" + "a".repeat(48) }, { get: true });
   assert.ok(evil.json.ok === false || !JSON.stringify(spyCalls).includes("evil.example"));
   assert.ok(!spyCalls.some((c) => c.url.includes("evil.example")), "the gateway contacted a host that is not the game");
-  const forbidden = /\/api\/(checkout|payments|credit|org\/(close|keys|ai))|pay-with-credit|\/publish|\/checkout|\/forge/;
+  const forbidden = /\/api\/(checkout|payments|credit|org\/(close|keys\/|ai(?!\/fresh$)))|pay-with-credit|\/publish|\/checkout|\/forge/; // the key LIST (GET /api/org/keys) and the fresh AI key mail are approved (D16, D18); revoke, replace, link and close never
   assert.ok(spyCalls.length > 5);
   assert.deepEqual(spyCalls.filter((c) => forbidden.test(new URL(c.url).pathname)).map((c) => c.url), [], "the gateway called a forbidden game route");
 });
 
-test("KEYS: only an organizer key (ctk_) or a host key (cth_) is accepted; AI-link keys, co-host keys, platform keys, garbage and no key are refused", async () => {
-  const fakes = { aiKey: A.aiKey, cohost: "ctc_" + "a".repeat(48), platform: "ctp_" + "b".repeat(48), garbage: "hello-world", wrong_hex: "ctk_" + "0".repeat(48), none: undefined };
+test("KEYS: only an organizer key (ctk_), the game's limited AI work key (cta_) or a host key (cth_) is accepted; co-host keys, platform keys, garbage and no key are refused", async () => {
+  const fakes = { cohost: "ctc_" + "a".repeat(48), platform: "ctp_" + "b".repeat(48), garbage: "hello-world", wrong_hex: "ctk_" + "0".repeat(48), none: undefined };
   for (const [what, key] of Object.entries(fakes)) {
     const r = await act(key, "check_key", {}, { get: true });
     assert.ok([401, 403].includes(r.status), `${what}: ${r.status}`);
@@ -47,6 +47,8 @@ test("KEYS: only an organizer key (ctk_) or a host key (cth_) is accepted; AI-li
     assert.equal(r.json.ok, false);
   }
   assert.ok(A.aiKey?.startsWith("cta_"));
+  const ai = await act(A.aiKey, "check_key", {}, { get: true });
+  assert.equal(ai.status, 200, ai.text); assert.equal(ai.json.result.role, "organizer"); assert.equal(ai.json.result.key_kind, "ai"); assert.equal(ai.json.result.limited, true);
 });
 
 test("ROLES: a host cannot do any organizer-only action, cannot raise its own rights, and a co-host-style or role field is refused", async () => {
@@ -59,8 +61,10 @@ test("ROLES: a host cannot do any organizer-only action, cannot raise its own ri
   assert.equal(up.json.error.code, "role_not_allowed");
   const field = await act(A.orgKey, "announce", { game_id: gid, text: "hello there", role: "cohost" }, { headers: ik() });
   assert.equal(field.json.error.code, "invalid_input");
-  const cohost = await act(A.orgKey, "request_game_control", { game_id: gid, action: "cohost" }, { headers: ik() });
+  const cohost = await act(A.orgKey, "live_handover", { game_id: gid, step: "cohost" }, { get: true });
   assert.ok(cohost.json.ok === false);
+  const gone = await act(A.orgKey, "request_game_control", { game_id: gid, action: "pause" }, { headers: ik() });
+  assert.ok(gone.json.ok === false && gone.status >= 400, "the old pause-request action no longer exists: the AI files nothing");
 });
 
 test("CONFIRMATION: the payment link is not made without the person's sentence; a wrong sentence, a forged, foreign or expired token all fail; nothing is created until all is right", async () => {
@@ -116,10 +120,11 @@ test("CONFIRMATION: stopping a running game and erasing guest data also need the
   await H.h("clock", { advanceMs: 3 * 3600_000 + 10 * 60_000 }); clockMs += 3 * 3600_000 + 10 * 60_000;
   const st = await act(A.hostKey, "game_status", { game_id: fx.gameId }, { get: true });
   assert.equal(st.json.state, "running", st.text.slice(0, 300));
-  const stop = await act(A.hostKey, "request_game_control", { game_id: fx.gameId, action: "stop" }, { headers: ik() });
-  assert.equal(stop.json.error.code, "confirmation_required"); assert.equal(stop.json.error.details.confirm_phrase, `STOP GAME ${fx.gameId}`);
-  const pause = await act(A.hostKey, "request_game_control", { game_id: fx.gameId, action: "pause" }, { headers: ik() });
-  assert.ok(pause.json.error?.code !== "confirmation_required", pause.text.slice(0, 300));
+  const before = spyCalls.length;
+  const stop = await act(A.hostKey, "live_handover", { game_id: fx.gameId, step: "stop" }, { get: true });
+  assert.equal(stop.status, 200, stop.text); assert.equal(stop.json.result.ai_presses, false); assert.equal(stop.json.result.press.startsWith("stop"), true);
+  assert.ok(stop.json.say_to_host.includes("press stop"), "the Host is told what the organizer must press");
+  assert.equal(spyCalls.slice(before).filter((c) => (c.method ?? "GET") !== "GET").length, 0, "handing over a stop sent nothing to the game");
   // wrong state: erase and cancel do not work on a running game; a new payment link not on a paid game
   const er = await act(A.orgKey, "erase_guest_data", { game_id: fx.gameId }, { headers: ik() });
   assert.equal(er.json.error.code, "wrong_state");
@@ -143,7 +148,6 @@ test("PERSONAL DATA: unknown fields, e-mails, numbers, ID numbers and secrets in
     ["announce", { game_id: gid, text: "my password is hunter2" }],
     ["announce", { game_id: gid, text: "token ctk_" + "a".repeat(48) }],
     ["change_settings", { game_id: gid, prizes: [{ house: "full", place: 1, text: "Voucher for rahul@corp.example" }] }],
-    ["request_game_control", { game_id: gid, action: "pause", note: "ask 9876501234" }],
     ["mark_prize_given", { game_id: gid, round: 1, house: "full", place: 1, ticket: 1, given: true, winner_name: "Anya" }],
     ["set_guest_invites", { game_id: gid, on: true, per_guest: 2, categories: ["colleagues"], emails: ["a@b.co"] }],
   ];

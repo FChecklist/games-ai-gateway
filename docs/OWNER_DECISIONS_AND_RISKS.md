@@ -2,18 +2,29 @@
 
 Plain English. "The gateway" is this project. Nothing here is deployed.
 
+## The AI hand-over rule (fixed by the owner, 2026-11-13)
+
+The owner's rule, now written into the playbooks, the stage FAQ, every answer's `do_not`, `/ai`, `/llms.txt` and the OpenAPI file, and guarded by tests (`test/handover-static.test.mjs`, `test/handover.test.mjs`):
+
+1. **Before the game starts** the AI does all the work for the organizer or host, except payment: create, settings, invites, announcements, status, clone and so on, on the routes the game already has.
+2. **Live steps** (start the game, pause, resume, stop, next number, draw now, approving or deciding a claim) are never pressed by the AI. It calls `live_handover`, which only reads the game, gives the person the game's own page address (the organizer's console, or the live game page to watch) and one plain sentence saying what to press and when. Corporate Tambola runs by the clock, so for start, numbers and claims there is no button: the AI says so and gives the live game page to watch.
+3. **Payment:** the AI never pays. It may create and share the game's own payment link (organizer key, typed confirmation first); a person pays on the game's own page. Nothing goes through the home site.
+4. **Human-only:** publishing consent, confirming a new Host's e-mail and mobile, anything that involves paying. The AI stops and hands over.
+
+What changed in the gateway because of it: the old action that filed a pause, resume or stop request (`request_game_control`) is **removed**, because filing a request is the AI pressing a live action. The route behind it is no longer used. The game's public fact 8 ("the AI assistant cannot pause or stop the game") no longer conflicts with the gateway, so that known conflict is gone. Reading the list of requests a person filed (`list_game_control_requests`) stays, read only.
+
 ## Decisions
 
 | Id | Decision | What the gateway does today | Recommendation |
 |---|---|---|---|
-| **D9** | **Which Corporate Tambola commit does the gateway follow?** | Built from `C:\ct\tambola` master (commit 2968f4c, 23 Oct 2026). The working line is 478 commits ahead (commit c6897f2, 13 Nov). Run against it, the drift guard fails with 15 items (see `HOW_A_GAME_CHANGE_FLOWS.md`). | Say which commit is live or about to be. Then the gateway is regenerated against exactly that commit (a small, known piece of work). This is the most important open item. |
+| **D9** | **Which Corporate Tambola commit does the gateway follow?** | Built from `C:\ct\tambola` master (commit 2968f4c, 23 Oct 2026). The working line is 478 commits ahead (commit c6897f2, 13 Nov). Run against it, the drift guard fails with 15 items (see `HOW_A_GAME_CHANGE_FLOWS.md`). | Say which commit is live or about to be. Then the gateway is regenerated against exactly that commit (a small, known piece of work). This is the most important open item. **Safe default in force:** the gateway keeps following 2968f4c, the commit it was generated and probed against. Nothing deploys until the owner names the live commit and the gateway is regenerated and drift-checked against it. |
 | D1 | Publishing stays a human step | No publish action. It needs the organizer's own e-mail, mobile number and tick-boxes, which the AI must not handle. | Yes, keep. |
 | D2 | The AI may create the payment link, but the game's own public fact 8 says "the AI assistant cannot make a pay link" | The gateway offers `create_payment_link` to the organizer key only, after the person types a sentence. The FAQ tells the AI openly that the game's page says otherwise. | Keep, and when the game is next changed, update its fact 8 wording (the engine itself is untouched). Until then the conflict is recorded and any new conflict fails the build. |
 | D3 | The AI may cancel a game and erase guest data, after a typed confirmation | As described; same fact 8 conflict. | Keep, or take both away and leave them to the console. |
-| D4 | The AI may ask for a pause or a stop (it only files a request; the organizer approves) | Offered to the organizer and the host; stop needs the typed sentence. In the newer game commit a host can no longer file the request. | Keep for the organizer; decide after D9. |
+| D4 | Pause, resume and stop are live actions: the AI never presses or files them (the AI hand-over rule) | `live_handover` gives the organizer or Host the console page and one sentence saying what to press. The old request action was removed. | Keep: this is the owner's fixed rule. |
 | D5 | Home already has its own `/llms.txt` | The gateway serves its index at `/ai` and `/ai/llms.txt`, and does not touch `/llms.txt`. | Add one line to home's `/llms.txt` that points to `/ai` (needs home's tests re-run), instead of replacing it. |
 | D6 | **Master-key calls are not shown in the organizer's own "AI activity" view** in the game | The gateway sends the label `AI: <assistant>` on every call and keeps its own log line per call (no key, no input). In the game, calls with a master key are recorded under the organizer; the declared label is inside the game's sealed audit details (not opened in this work). | Accept for version 1. A fuller fix is a game change (not allowed under the hard rule) or an AI-key connector later. |
-| D7 | **Giving an AI a master key is powerful.** A master key can also create hosts, close the account and spend credit. The gateway limits only what is done through it; a key in the AI's hands can still be sent straight to the game. | Only an organizer key (`ctk_`) or a host key (`cth_`) is accepted; the gateway offers no payment, publish, host or account action and has no generic proxy. | Hand a key out only for the event, retire it afterwards, prefer a host key where the job allows. The longer-term answer is the OAuth connector (like PROJEXA's) that never gives the AI the key. |
+| D7 | **Giving an AI a master key is powerful.** A master key can also create hosts, close the account and spend credit. The gateway limits only what is done through it; a key in the AI's hands can still be sent straight to the game. | An organizer key (`ctk_`), the game's own limited AI key (`cta_`, new: it cannot pay, make a payment link, cancel, erase, copy, reopen or handle keys and the team) or a host key (`cth_`) is accepted; the gateway offers no payment, publish, host or account action and has no generic proxy. The organizer can ask the game to e-mail a fresh 24-hour `cta_` key to themself, so the master key need not be given to an AI at all. | Hand a key out only for the event, retire it afterwards, prefer a host key where the job allows. The longer-term answer is the OAuth connector (like PROJEXA's) that never gives the AI the key. |
 | D8 | Players join by ID only | Tambola (this commit) joins with a mobile number; the gateway says so. The newer commit has ID-based join settings (`idKind`, who can join) but loading the list of IDs is a human step because it carries names. | Decide with D9; then add a "join by ID" setting to the action list. |
 | D10 | Where the gateway's rate limits and idempotency are kept | In the memory of one Worker instance (free, simple). Several instances can each allow the full limit. | Fine for a first version. The strict version needs a Durable Object or KV, an extra or paid step: ask first. |
 | D11 | Should the game repos call the gateway's drift check when they change? | The check exists and the CI template is in `.github/workflows/ci.yml`, but no game calls it. | Yes: one `repository_dispatch` line in each game's CI. Until then the daily run is the safety net. |
@@ -29,6 +40,12 @@ Plain English. "The gateway" is this project. Nothing here is deployed.
 6. **Worker route versus Pages custom domain** has not been tried (see `HOSTING_PLAN.md`). Fallback: a Pages Function in home.
 7. **Game errors pass through.** When the game refuses something, its own sentence is shown (cleaned). Some game sentences use "we" or "us"; the gateway's own texts never do.
 8. **Cloudflare bot rules** might block server-to-server calls from the Worker to the game hosts. Not tried.
+
+## Found while building the six approved additions
+
+- **The game's "fresh AI key" route returns the key itself** (in `aiMessage`) when the e-mail could not be sent. The gateway drops it: the AI is never shown a key, and a test proves no key reaches any answer or log.
+- **The gateway's activity log** (G53/D28) is kept in memory only: bounded (200 entries per key, 2000 in all), no keys, no inputs, only calls whose key the game accepted, lost when the gateway restarts. A lasting store is a separate step that may cost money: ask first.
+- **A game's console-set breaks, opening and closing moments** may hold a link, a video or slides. The gateway will not replace such a list (`console_only_content`) and never shows or sets a link, video or logo.
 
 ## Found by this project's tests (and fixed before the commit)
 
@@ -62,16 +79,16 @@ Kinds: **done** = made inside the gateway on a route the game already has (the o
 | Id | Kind | Decision | Question for the owner | Matrix rows |
 |---|---|---|---|---|
 | D1 | existing | Publishing stays a human step | Keep publishing human-only? | G12, G19 |
-| D4 | existing | Pause and stop are requests the organizer approves | Keep it as it is? | G29, H13 |
+| D4 | existing | Pause and stop are live actions: the AI never presses or files them (AI hand-over rule). It gives the person the page and says what to press | Keep it as it is? | G29, H13 |
 | D6 | existing | Calls made with the organizer key are not labelled 'AI: <name>' in the game's own audit trail | Should the game label master-key calls from the gateway? | G52 |
 | D7 | existing | A master key given to an AI is powerful | Accept it, or move to the safer key (D16)? | O02, O19 |
 | D8 | existing | Players join by ID only | The game joins with a mobile number today. Change the game, or accept? | G13 |
 | D13 | done | The organizer's AI may retire a Host or Co-host, after the person's typed confirmation | Keep it, or make retiring a console-only step? | O09 |
 | D14 | done | The organizer's AI may make a new draft like an earlier game (never with the guest list) | Keep it? | G48 |
-| D15 | gateway_only | Settings the game already accepts but the gateway does not offer yet: who can join (anyone with the link or only a list), breaks, opening and closing moments, brand strip, host-calling mode, Co-host limit | Which of these should the AI be allowed to set? (Host-calling mode needs a person at the Host's browser for every number.) | G08 |
-| D16 | gateway_only | A safer key for an AI: the game's own AI work link (a limited key, with a 24-hour fresh link) | Accept the game's own AI key kind in the gateway, so the master key is not given to an AI? This changes the rule 'organizer = master key'. | O04 |
-| D17 | gateway_only | Reopen a cancelled game | The game has the route but it moves a paid game and its credit. Should the AI be allowed to, after a typed confirmation? | G50 |
-| D18 | gateway_only | A read-only list of the organizer's own sign-in keys (ids and dates, never the keys) | Allow the AI to read it? | O20 |
+| D15 | done | The AI may set who can join, breaks, an opening and closing moment, the company name and colour, host-calling mode and the Co-host limit. Breaks and moments are plain messages and lucky draws only: no links, videos or logos. Host-calling mode needs the person's typed confirmation | Keep it as it is, or also allow links, videos and a logo (they are shown on every guest's phone)? Host-calling mode makes the game wait for a person at a Host's browser for every number. | G08 |
+| D16 | done | The gateway accepts the game's own limited AI key (cta_). It is the organizer role without payment links, cancel, erase, clone, reopen, keys and team steps. The organizer key can ask the game to e-mail a fresh 24-hour AI key to the organizer (typed confirmation); the key is never shown to the AI | Keep both key kinds, or accept only the limited key? This changes the earlier rule 'organizer = master key'. | O04 |
+| D17 | done | The organizer key may reopen a cancelled paid game at a new date (typed confirmation). The game moves the existing credit; the AI never pays | Keep it, or leave reopening to the console? | G50 |
+| D18 | done | The organizer key may read the list of the organizer's own sign-in keys (ids and dates, never the keys). Retiring or replacing a key stays in the console | Keep it, or hide the list from the AI? | O20 |
 | D19 | game_change | Receipts, invoices and payment history for the organizer through a key | The game sends them by e-mail only. Add a key-based read route in the game? | G18, O18 |
 | D20 | game_change | A language setting for the game | The game has no language setting. Add one? | G07 |
 | D21 | game_change | Certificates for winners or participants | The game has none. Add one? | G40 |
@@ -81,7 +98,7 @@ Kinds: **done** = made inside the gateway on a route the game already has (the o
 | D25 | game_change | Review of a claim or a dispute by a Host or the organizer | Winners come from the guests' phones and there is no review route. Add one, or accept? | H15 |
 | D26 | game_change | A Host key: leave a game, hand it over, retire itself | A Host has no route for these. Add them, or leave it to the organizer? | H18, H25 |
 | D27 | game_change | A Host presses the next number (host-calling mode) with the Host key | Today it needs the Host's own browser signature. Add a key-based route, or keep it human? | G32, H11 |
-| D28 | gateway_only | An activity log of the AI's calls that the organizer can read in the gateway | The gateway keeps one log line per call but no store. Provide a small store for the organizer's own log (a cost question)? | G53 |
+| D28 | done | The gateway keeps an activity log of the calls made through it, in its own memory (bounded, no keys, no inputs). It is lost when the gateway restarts. The organizer reads it with list_activity | Is a memory log enough, or should a lasting store be added? A lasting store is a separate step that may cost money (ask first). | G53 |
 | D29 | game_change | A support ticket raised by key | The game has none. Add one, or point to the Trust page and the console? | O27 |
-| D30 | gateway_only | A Host lists the organizer's games | The game's history route answers a Host. Should a Host see all the organizer's games, or only the one the organizer names? | H05 |
+| D30 | done | A Host may list the organizer's published games (id, time and head-count only; no drafts) | Keep it, or let a Host see only the game the organizer names? | H05 |
 <!-- GENERATED:LIFECYCLE-DECISIONS:END -->

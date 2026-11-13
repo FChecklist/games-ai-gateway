@@ -7,7 +7,19 @@ export const limits = {
   max_body_bytes: 16384,
 };
 
+// The one top-level rule for every AI (the owner's own words, 2026-11-13). Shown first in /ai, /llms.txt, the OpenAPI file and every answer's do_not.
+export const handOverRule = {
+  name: "AI hand-over rule",
+  points: [
+    "BEFORE the game starts the AI does all the work for the organizer or host, except payment: create, settings, invites, announcements, status, clone and so on, within the routes the game already has.",
+    "LIVE actions (start the game, pause, resume, stop, next number, draw now, approving or deciding a claim) are never pressed by the AI. The AI gives the organizer or host the exact page address (the game's own organizer or host page) and says in one plain sentence what to press and when. For a game run by the clock (Corporate Tambola, Bingo, Snakes and Ladders) there is no button to press: the AI says so honestly and gives the live game page to watch. It never invents a button.",
+    "PAYMENT: the AI never pays. It may create and share the game's own payment link where the game allows it (the organizer's key, typed confirmation first). A person pays on the game's own payment page. Payment never goes through the home site.",
+    "HUMAN-ONLY steps: the AI stops and hands over at publishing consent, at confirming a new Host's e-mail and mobile, and at anything that involves paying.",
+  ],
+};
+
 export const doNotGlobal = [
+  "AI HAND-OVER RULE (fixed by the owner). Before the game starts the AI does all the work for the organizer or host, except payment: create, settings, invites, announcements, status, clone and the rest. Live steps (start the game, pause, resume, stop, next number, draw now, approving or deciding a claim) are NEVER pressed by the AI: it gives the person the game's own page address and says in one plain sentence what to press and when (call live_handover). A game run by the clock has no such button, and the AI says so honestly and gives the live game page to watch. The AI never pays: it may create and share the game's own payment link (typed confirmation first) and a person pays on the game's own payment page, never anywhere else. Publishing consent and confirming a new Host's e-mail and mobile are human steps: the AI stops and hands over.",
   "Never pay for anything and never ask for card, bank or UPI details.",
   "Never put personal data (names, mobile numbers, e-mails, ID numbers) into any field. This API has no field for them.",
   "Never do an irreversible step until the person has clearly agreed in their own words.",
@@ -17,8 +29,8 @@ export const doNotGlobal = [
 
 // Every error code the engine can answer. A test checks the engine and this table agree.
 export const errorCatalog = [
-  { code: "missing_key", status: 401, meaning: "No key was sent.", todo: "Ask the organizer for their organizer key (ctk_) or the host their host key (cth_) and send it as 'Authorization: Bearer <key>'." },
-  { code: "key_not_accepted", status: 401, meaning: "The key is not a valid organizer or host key, or the game does not know it.", todo: "Ask for the key again from the console. Do not guess keys." },
+  { code: "missing_key", status: 401, meaning: "No key was sent.", todo: "Ask the organizer for their organizer key (ctk_) or AI work key (cta_), or the host for their host key (cth_), and send it as 'Authorization: Bearer <key>'." },
+  { code: "key_not_accepted", status: 401, meaning: "The key is not a valid organizer, AI work or host key, or the game does not know it.", todo: "Ask for the key again from the console. Do not guess keys." },
   { code: "unsupported_key_kind", status: 403, meaning: "A key of another kind (for example a Co-host or a game AI link key) was sent.", todo: "Only the organizer key and the host key work. Ask for one of them." },
   { code: "role_not_allowed", status: 403, meaning: "This role cannot do this action (for example a host creating a game).", todo: "Tell the organizer. Ask for the organizer key or ask the organizer to do the step." },
   { code: "unknown_action", status: 404, meaning: "No such action.", todo: "Use only the actions in allowed_next_actions." },
@@ -36,6 +48,7 @@ export const errorCatalog = [
   { code: "rate_limited", status: 429, meaning: "Too many requests.", todo: "Wait retry_after_s seconds, then continue." },
   { code: "start_time_not_allowed", status: 409, meaning: "The start time is in the past or too far ahead.", todo: "Ask for another date and time." },
   { code: "game_id_taken", status: 409, meaning: "That game id is already used.", todo: "Call again without game_id." },
+  { code: "console_only_content", status: 409, meaning: "The game has breaks, opening or closing moments that the organizer set in the console with a link, a video or slides. This API cannot keep them.", todo: "Do not replace the list. Tell the organizer to change that part in their console." },
   { code: "game_not_found", status: 404, meaning: "No such game for this key.", todo: "Call list_games and use an id from the answer." },
   { code: "game_refused", status: 409, meaning: "The game refused the change and said why in the message.", todo: "Tell the organizer the message and fix the input if it names a wrong value." },
   { code: "game_refused_permission", status: 403, meaning: "The game itself did not allow this for this key.", todo: "Do not retry. Tell the organizer." },

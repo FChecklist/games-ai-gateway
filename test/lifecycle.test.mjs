@@ -27,9 +27,9 @@ const person = (answers, confirm = async (p) => p) => ({ answers, ask: async (f,
 const orgAnswers = () => ({
   name: "Annual Day Game", start_at: startAtIn(3 * HOUR), max_players: 100, calling_speed_seconds: 9, tickets: 1, rounds: 1,
   prizes: [{ house: "early5", place: 1, text: "Gift voucher worth Rs 500" }, { house: "full", place: 1, text: "Gift voucher worth Rs 1000" }],
-  on: true, per_guest: 2, categories: ["colleagues"], text: "Welcome everyone. The game starts soon.",
+  on: true, per_guest: 2, categories: ["colleagues"], text: "Welcome everyone. The game starts soon.", step: "start",
 });
-const hostAnswers = (extra = {}) => ({ text: "The next round starts in 5 minutes.", action: "pause", given: true, round: 1, house: "early5", place: 1, ticket: 1, ...extra });
+const hostAnswers = (extra = {}) => ({ text: "The next round starts in 5 minutes.", step: "pause", given: true, round: 1, house: "early5", place: 1, ticket: 1, ...extra });
 const FORBIDDEN = /\/api\/(checkout|payments|proforma|invoice|credit-note|purge|owner|auth|lifecycle|inbound-email)|\/publish$|\/roster$|\/forget$|\/settle$|\/reopen$|\/reuse$|\/people$|\/waiting$|\/api\/org\/(close|keys|ai|host|cohost|role)/;
 
 /** State changes seen between two answers about the same game must be transitions of the generated state machine. */
@@ -90,24 +90,26 @@ test("GAME lifecycle: organizer, Host, a person and the system, from the first i
         gameId = ag.organizer.last.game_id;
         const joined = await H.h("join", { eid: gameId, count: 3 }); canaries.push(...joined.joined);
       },
-      start: async () => { await H.h("clock", { advanceMs: 3 * HOUR + 12 * 60_000 }); },
+      17: async () => { await H.h("clock", { advanceMs: 3 * HOUR + 12 * 60_000 }); }, // the game starts by itself (nobody presses a start button)
       end: async () => { await H.h("clock", { advanceMs: 2 * 24 * HOUR }); },
     },
-    answers: { 13: () => ({ game_id: gameId }), 28: { start_at: null } },
+    answers: { 13: () => ({ game_id: gameId }), 16: { step: "start" }, 17: { step: "next_number" }, 18: { step: "pause" }, 28: { start_at: null } },
     expect: { 24: "game_refused" }, // nobody has won a prize: the winners come from the guests' phones
   });
   const acts = done.filter((d) => d.action).map((d) => `${d.by}:${d.action}`);
   assert.deepEqual(acts, [
     "organizer:check_key", "organizer:plan_start_time", "organizer:create_game", "organizer:change_settings", "organizer:set_guest_invites", "organizer:game_status",
     "organizer:create_payment_link", "organizer:share_payment_link", "organizer:payment_status", "organizer:game_status",
-    "host:check_key", "host:game_status", "host:list_guests", "host:announce", "host:request_game_control", "organizer:list_game_control_requests", "host:game_results",
+    "host:check_key", "host:game_status", "host:list_guests", "host:announce", "host:live_handover", "host:live_handover", "host:live_handover", "organizer:list_game_control_requests", "host:game_results",
     "host:list_prizes", "host:mark_prize_given", "organizer:report_link_status", "organizer:game_timeline", "organizer:erase_guest_data", "organizer:clone_game", "organizer:game_status",
   ]);
-  assert.deepEqual(done.filter((d) => !d.action).map((d) => d.key), ["pay", "start", "play", "approve", "end"], "payment, start, the numbers, the approval and the end are never done by an agent");
+  assert.deepEqual(done.filter((d) => !d.action).map((d) => d.key), ["pay", "approve", "end"], "payment, the person pressing a live button and the end are never done by an agent");
   const at = (n) => done.find((d) => d.n === n);
   assert.equal(at(3).state, "draft"); assert.equal(at(10).state, "scheduled", "paid and scheduled"); assert.equal(at(11).state, "scheduled");
   assert.equal(at(21).state, "running", "the game started by itself"); assert.equal(at(23).state, "ended");
-  assert.equal(at(20).result.requests.length, 1, "the pause request waits for the organizer; nothing was paused by the AI");
+  assert.equal(at(20).result.requests.length, 0, "the AI filed no pause request: nothing was paused or stopped by the AI");
+  assert.equal(at(16).result.clock_run, true); assert.equal(at(16).result.press, null, "there is no start button to press"); assert.equal(at(17).result.clock_run, true);
+  assert.equal(at(18).result.ai_presses, false); assert.equal(at(18).result.press, "pause"); assert.ok(at(18).result.handover_url.includes("/zc.html?e="), "the console page address comes from the game");
   assert.equal(at(28).state, "draft"); assert.equal(at(28).result.needs_start_time, true); assert.notEqual(at(28).game_id, gameId, "the rerun is a new game");
   assert.equal(at(29).game_id, at(28).game_id);
   assert.equal(host.last.role, "host");
@@ -130,7 +132,7 @@ test("HOST lifecycle: receive the key, open the game, check, run, finish, and th
     agents: { host },
     hooks: {
       6: async () => { await H.h("clock", { advanceMs: 120_000 }); }, // the game spaces two messages
-      start: async () => { await H.h("clock", { advanceMs: 3 * HOUR + 10 * 60_000 }); },
+      7: async () => { await H.h("clock", { advanceMs: 3 * HOUR + 10 * 60_000 }); }, // the game starts by itself
       end: async () => { await H.h("clock", { advanceMs: 2 * 24 * HOUR }); },
       retire: async () => { // the organizer's own AI retires the Host (a person types the sentence)
         const o = new ScriptedAgent({ call: G.call, key: acct.orgKey, person: person({}), name: "ChatGPT" });
@@ -141,11 +143,11 @@ test("HOST lifecycle: receive the key, open the game, check, run, finish, and th
         retired = true;
       },
     },
-    answers: { 3: { game_id: gameId } },
+    answers: { 3: { game_id: gameId }, 7: { step: "start" }, 9: { step: "pause" } },
     expect: { 15: "game_refused" },
   });
-  assert.deepEqual(done.filter((d) => d.action).map((d) => d.action), ["check_key", "game_status", "list_guests", "game_timeline", "announce", "game_status", "request_game_control", "game_results", "list_prizes", "mark_prize_given", "report_link_status", "game_timeline"]);
-  assert.deepEqual(done.filter((d) => !d.action).map((d) => d.key), ["host_added", "start", "approve", "dispute", "end", "handover", "retire"]);
+  assert.deepEqual(done.filter((d) => d.action).map((d) => d.action), ["check_key", "game_status", "list_guests", "game_timeline", "announce", "live_handover", "game_status", "live_handover", "game_results", "list_prizes", "mark_prize_given", "report_link_status", "game_timeline"]);
+  assert.deepEqual(done.filter((d) => !d.action).map((d) => d.key), ["host_added", "approve", "dispute", "end", "handover", "retire"]);
   assert.equal(done.find((d) => d.n === 3).state, "scheduled");
   assert.equal(done.find((d) => d.n === 8).state, "running");
   assert.equal(done.find((d) => d.n === 14).state, "ended");
@@ -237,7 +239,7 @@ test("NEGATIVE: wrong role. A Host key is refused for every organizer-only step;
     assert.ok([400, 403].includes(r.status), `${id} with a host key answered ${r.status}`);
     if (r.status === 403) assert.equal(r.json.error.code, "role_not_allowed", id);
   }
-  for (const id of ["pay", "pay_game", "checkout", "publish", "publish_game", "settle", "call_number", "claim", "approve_claim", "reopen_game", "close_account", "revoke_key", "add_host", "load_guests"]) {
+  for (const id of ["pay", "pay_game", "checkout", "publish", "publish_game", "settle", "call_number", "claim", "approve_claim", "request_game_control", "start_game", "pause_game", "resume_game", "stop_game", "next_number", "draw_now", "close_account", "revoke_key", "add_host", "load_guests"]) {
     const r = await G.act(acct.orgKey, id, {}, {});
     assert.equal(r.status, 404, `${id} must not exist`); assert.equal(r.json.error.code, "unknown_action");
   }
@@ -274,7 +276,6 @@ test("NEGATIVE: personal data. Names, numbers and e-mails are refused wherever t
     ["announce", { game_id: gameId, text: "Mail asha.rao@acme.example now" }],
     ["change_settings", { game_id: gameId, prizes: [{ house: "full", place: 1, text: "Voucher for asha.rao@acme.example" }] }],
     ["create_game", { name: "Game for 9876543210", start_at: startAtIn(5 * HOUR), max_players: 10 }],
-    ["request_game_control", { game_id: gameId, action: "pause", note: "ask 9876543210" }],
   ];
   for (const [id, body] of cases) { const r = await G.act(acct.orgKey, id, body, k()); assert.equal(r.status, 400, `${id}: ${r.text.slice(0, 200)}`); assert.equal(r.json.error.code, "personal_data_refused", id); }
   for (const [id, body] of [["clone_game", { game_id: gameId, with_people: true }], ["clone_game", { game_id: gameId, withPeople: true }], ["clone_game", { game_id: gameId, guests: ["Asha"] }], ["set_guest_invites", { game_id: gameId, on: true, per_guest: 1, categories: ["colleagues"], people: ["Asha"] }], ["mark_prize_given", { game_id: gameId, round: 1, house: "early5", place: 1, ticket: 1, given: true, winner_name: "Asha" }]]) {
@@ -311,5 +312,5 @@ test("the lifecycle address and the stage FAQ are served", async () => {
   const f = await G.call("GET", `${API}/tambola/faq`);
   assert.ok(f.json.stage_faq.length >= 30 && f.json.stage_faq.every((x) => x.stage && x.role && x.q && x.a));
   const pb = await G.call("GET", `${API}/tambola/playbooks`);
-  assert.deepEqual(pb.json.playbooks.filter((p) => p.lifecycle).map((p) => p.id).sort(), ["game_lifecycle", "host_lifecycle", "organizer_lifecycle"]);
+  assert.deepEqual(pb.json.playbooks.filter((p) => p.lifecycle).map((p) => p.id).sort(), ["game_extras_and_recovery", "game_lifecycle", "host_lifecycle", "organizer_lifecycle", "organizer_safer_key"]);
 });
