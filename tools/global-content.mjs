@@ -50,6 +50,7 @@ export const errorCatalog = [
   { code: "approval_not_found", status: 404, meaning: "No such approval request for this key.", todo: "Ask for the step again to open a new request." },
   { code: "gateway_paused", status: 503, meaning: "The gateway's owner switched it off. Nothing was done.", todo: "Do not retry. Tell the organizer to use their console." },
   { code: "gateway_read_only", status: 503, meaning: "The gateway is in read-only mode: reads work, every step that changes something refuses. Nothing was done.", todo: "Do not retry. You may still read. Tell the organizer to use their console for the change." },
+  { code: "hub_refused", status: 503, meaning: "The API Hub (the shared status page) says this product, this step or the whole Hub is switched off or read-only, or its status could not be read. Nothing was done.", todo: "Do not retry. Tell the organizer to use their console. Reads may still work." },
   { code: "action_disabled", status: 503, meaning: "The gateway's owner switched this one step off. Nothing was done.", todo: "Do not retry. Tell the organizer to do it in their console." },
   { code: "key_blocked", status: 403, meaning: "The gateway's owner blocked this key. Nothing was done.", todo: "Do not retry. Tell the organizer to contact the gateway's owner or use the console." },
   { code: "wrong_state", status: 409, meaning: "The game is in a state where this step is not possible.", todo: "Read the game with game_status and follow allowed_next_actions." },

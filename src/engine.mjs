@@ -7,6 +7,7 @@ import { validate, coerceQuery, shape } from "./schema.mjs";
 import { APPROVAL_ID_RE, APPROVAL_MAX_ATTEMPTS } from "./approvals.mjs";
 import { approvalPage, htmlPage } from "./pages.mjs";
 import { normalizeControls, PAUSE_TEXT } from "./controls.mjs";
+import { decideAction as hubDecide } from "./hub.mjs";
 import { buildScreen, buildWidget, pageToken, readPageToken, screenPage, screenSvg, expiredPage, SVG_HEADERS } from "./screen.mjs";
 import { MemoryActivityStore } from "./activity.mjs";
 import { hmac, randomId, findPersonalData, cleanUntrusted, cleanPaths, personalDataProblem, makeConfirmToken, checkConfirmToken, CONFIRM_TTL_S, RateLimiter, IdempotencyStore, fingerprintInput } from "./security.mjs";
@@ -22,7 +23,7 @@ class Refusal extends Error {
   constructor(code, message, { status = 400, retryable = false, recovery = [], details } = {}) { super(message); this.code = code; this.status = status; this.retryable = retryable; this.recovery = recovery; this.details = details; }
 }
 
-export function createGateway({ bundle, games, origins, fetchImpl = fetch, secret = randomId() + randomId(), clock = () => Date.now(), audit = () => {}, activity = new MemoryActivityStore({ clock }), version = "0.1.0", timeoutMs = 15000, approvals = null, controls = () => ({}) }) {
+export function createGateway({ bundle, games, origins, fetchImpl = fetch, secret = randomId() + randomId(), clock = () => Date.now(), audit = () => {}, activity = new MemoryActivityStore({ clock }), version = "0.1.0", timeoutMs = 15000, approvals = null, controls = () => ({}), hub = null }) {
   const ctl = () => normalizeControls(typeof controls === "function" ? controls() : controls); // read on every request: the switch works at once
   const reg = bundle.registry;
   const keyLimiter = new RateLimiter({ key_minute: reg.limits.per_key_minute, write_minute: reg.limits.write_minute }, clock);
@@ -217,6 +218,11 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
     const c = ctl();
     if (c.mode === "off") throw new Refusal("gateway_paused", PAUSE_TEXT.off, { status: 503, details: { mode: "off" }, recovery: ["Do not retry.", "Tell the organizer to use their console."] });
     if (c.mode === "read_only" && action.kind !== "read") throw new Refusal("gateway_read_only", PAUSE_TEXT.read_only, { status: 503, details: { mode: "read_only" }, recovery: ["Do not retry.", "You may still look at things (reads work)."] });
+    // ---- the Hub's off-switch (hub = a reader of the Hub's status.json; null only where nobody wired one, as in tests). It fails closed: an unreadable file refuses every change.
+    if (hub) {
+      const d = hubDecide(await hub.get(), { product: gameId, action: actionId, kind: action.kind });
+      if (!d.allowed) throw new Refusal("hub_refused", `${d.message} The Hub (the shared status page) says so. Do not retry; tell the organizer to use their console.`, { status: 503, details: { source: "hub", hub_code: d.code }, recovery: ["Do not retry.", "Tell the organizer to use their console.", d.code === "hub_read_only" || d.code === "hub_status_unreadable" ? "You may still look at things (reads work)." : "Other products or steps may still work."] });
+    }
     if (c.disabled_actions.has(actionId)) throw new Refusal("action_disabled", `The step '${actionId}' has been switched off by the gateway's owner. Nothing was done. Tell the organizer to do it in their console. Do not retry.`, { status: 503, details: { action: actionId }, recovery: ["Do not retry.", "Other steps may still work."] });
 
     const declared = Number(request.headers.get("content-length") ?? 0);

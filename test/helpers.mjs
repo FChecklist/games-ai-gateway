@@ -37,9 +37,9 @@ export async function startHarness() {
 }
 
 /** A gateway wired to the harness. `now` lets a test move the gateway's own clock (confirmation expiry). */
-export function makeGateway(origin, { audit = () => {}, clock, limits, fetchImpl, controls, approvals = new MemoryApprovalStore({ clock }) } = {}) {
+export function makeGateway(origin, { audit = () => {}, clock, limits, fetchImpl, controls, hub, approvals = new MemoryApprovalStore({ clock }) } = {}) {
   const b = limits ? { ...bundle, registry: { ...bundle.registry, limits: { ...bundle.registry.limits, ...limits } } } : bundle;
-  const gw = createGateway({ ...(fetchImpl ? { fetchImpl } : {}), bundle: b, games, origins: { tambola: origin }, secret: "test-secret-test-secret-test-secret", audit, clock, approvals, ...(controls ? { controls } : {}) });
+  const gw = createGateway({ ...(fetchImpl ? { fetchImpl } : {}), bundle: b, games, origins: { tambola: origin }, secret: "test-secret-test-secret-test-secret", audit, clock, approvals, ...(controls ? { controls } : {}), ...(hub ? { hub } : {}) });
   /** The approval page, as a person's browser would use it: GET to look, POST a form to answer. */
   const page = async (method, path, form) => {
     const r = await gw.handle(new Request("http://gateway.test" + path, { method, headers: form ? { "content-type": "application/x-www-form-urlencoded" } : {}, body: form ? new URLSearchParams(form).toString() : undefined }));

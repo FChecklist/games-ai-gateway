@@ -6152,6 +6152,7 @@
               "approval_not_found",
               "gateway_paused",
               "gateway_read_only",
+              "hub_refused",
               "action_disabled",
               "key_blocked",
               "wrong_state",

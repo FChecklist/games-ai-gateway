@@ -150,6 +150,16 @@ Three settings (Worker variables, or environment variables for the local server)
 
 `GET /api/ai/v1/status` (no key needed) and `/healthz` always answer and say which mode the gateway is in. Nothing is sent to the game while the switch refuses. Tests: `test/killswitch.test.mjs`.
 
+### The API Hub's off-switch (also read on every step)
+
+Before it does anything, the gateway reads the Hub's `status.json` (`src/hub.mjs`). If the Hub says the whole Hub, this product (`tambola`) or this one step is **Off**, or the Hub is **read-only** and the step changes something, the step answers 503 `hub_refused` (`details.hub_code` says which: `hub_off`, `product_off`, `action_off`, `hub_read_only`) and nothing is sent to the game. **It fails closed:** if the status file cannot be fetched or read, every step that changes something is refused (looking still works); a mode or status nobody can read counts as off. A good answer is kept for 30 seconds, a failed fetch for 5 seconds, and an old answer is never reused when the Hub is down.
+
+| Setting | Values | Effect |
+|---|---|---|
+| `HUB_STATUS_URL` | optional; default `https://veridian-api-hub.pages.dev/status.json` | The address of the Hub's status file. |
+
+The gateway's own switch above still works too: either one can refuse. Tests: `test/hub.test.mjs` (a planted Off that fails if the wiring is removed, the worker entry point, the fail-closed cases, and a matrix that proves the rules answer exactly like the Hub's own `decideAction`).
+
 ## Instruction Cards and the chat screen
 
 Every function has an **Instruction Card** (what, how, where, why, when, cannot, can). The text of the last four is written in `games/tambola/cards.mjs`; the build fails if any action lacks one. A card is in every answer (`card`), a short version for each next step is in `next_cards`, and `GET /api/ai/v1/tambola/actions/<step>/card` serves it without a key.
