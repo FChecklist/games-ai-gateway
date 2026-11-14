@@ -166,7 +166,7 @@ export default {
         },
         required: ["name", "start_at", "max_players"],
       },
-      example: { name: "Annual Day Game", start_at: "{{start_at}}", max_players: 100, calling_speed_seconds: 9, tickets: 1, rounds: 1 },
+      example: { name: "Annual Day Game", start_at: "{{start_at}}", max_players: 100, calling_speed_seconds: 12, tickets: 1, rounds: 1 },
       output: SUMMARY_SHAPE, produces: "draft", idempotency: "recommended",
     },
     {

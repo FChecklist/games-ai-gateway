@@ -37,7 +37,7 @@ export const playbooks = [
       { n: 2, title: "See what already exists", action: "list_games", ask: ["Do you already have a game for this event, or shall I make a new one?"], say: "Let me see your games.",
         expect: "A list (possibly empty). If a game for this event exists, continue with its id from step 7.",
         on_error: [{ code: "rate_limited", do: "Wait the seconds the answer says, then call again." }] },
-      { n: 3, title: "Ask the questions for a new game", action: null, ask: ["{{ask:create_game.name}}", "{{ask:create_game.start_at}}", "{{ask:create_game.max_players}}", "{{ask:create_game.calling_speed_seconds}}", "{{ask:create_game.tickets}}", "{{ask:create_game.rounds}}"], say: "Ask these questions one at a time, in plain words. Offer the recommended speed (9 seconds) and tell the price from the price list for the size they give.",
+      { n: 3, title: "Ask the questions for a new game", action: null, ask: ["{{ask:create_game.name}}", "{{ask:create_game.start_at}}", "{{ask:create_game.max_players}}", "{{ask:create_game.calling_speed_seconds}}", "{{ask:create_game.tickets}}", "{{ask:create_game.rounds}}"], say: "Ask these questions one at a time, in plain words. Offer the recommended speed (12 seconds, the only speed the live site accepts for a game the system calls) and tell the price from the price list for the size they give.",
         expect: "You now have name, start date and time with time zone, size, speed, tickets, rounds.", on_error: [] },
       { n: 4, title: "Check the start time", action: "plan_start_time", ask: [], say: "Check the time before saving.",
         expect: "ok = true and startsAtIST. Read the Indian time back to the organizer.",
