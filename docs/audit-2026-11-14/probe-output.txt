@@ -1,0 +1,110 @@
+PASS  KEY-URL-1: key in query string is ignored -> 401 missing_key
+PASS  KEY-BODY-1: key in body is ignored -> 401 missing_key
+PASS  KEY-HDR-1: key in another header is ignored -> 401
+INFO  KEY-CASE-1: upper-case key -> 401 key_not_accepted
+PASS  KEY-JUNK-1: key with trailing junk -> 401 missing_key
+PASS  KEY-LOG-1: audit lines + game URLs contain no key (7 audit lines, 10 game calls)
+INFO  KEY-FWD-1: the caller's key is forwarded to the game in header x-organizer on 10 of 10 calls (by design; never in a URL)
+INFO  AUDIT-SHAPE: audit line fields: t, ms, request_id, game, action, role, game_id, key_id, agent, status
+PASS  PUBLIC-/ai: 200 text/markdown; charset=utf-8 cache=public, max-age=300 cors=*
+PASS  PUBLIC-/ai.md: 200 text/markdown; charset=utf-8 cache=public, max-age=300 cors=*
+PASS  PUBLIC-/llms.txt: 200 text/plain; charset=utf-8 cache=public, max-age=300 cors=*
+PASS  PUBLIC-/ai/llms.txt: 200 text/plain; charset=utf-8 cache=public, max-age=300 cors=*
+PASS  PUBLIC-/openapi.json: 200 application/json; charset=utf-8 cache=public, max-age=300 cors=*
+PASS  PUBLIC-/healthz: 200 application/json; charset=utf-8 cache=no-store cors=*
+PASS  PUBLIC-/api/ai/v1: 200 application/json; charset=utf-8 cache=no-store cors=*
+INFO  HEALTH-VERSION: healthz reveals: { "ok": true, "version": "0.1.0" }
+INFO  CORS-1: preflight from evil.example -> 204, allow-origin=*, allow-headers=authorization, content-type, idempotency-key, x-ai-agent, x-ai-session, max-age=null, credentials=null
+PASS  METHOD-PUT: PUT -> 405 method_not_allowed
+PASS  METHOD-DELETE: DELETE -> 405 method_not_allowed
+PASS  METHOD-PATCH: PATCH -> 405 method_not_allowed
+PASS  METHOD-GET-WRITE: GET on a write action -> 405 method_not_allowed
+INFO  SEC-HEADERS: headers on /ai: access-control-allow-headers, access-control-allow-methods, access-control-allow-origin, cache-control, content-type, x-content-type-options
+PASS  ID-../../api/org/keys: game_id="../../api/org/keys" -> 400 invalid_input
+PASS  ID-CG-1/../keys: game_id="CG-1/../keys" -> 400 invalid_input
+PASS  ID-a b c d: game_id="a b c d" -> 400 invalid_input
+PASS  ID-ab: game_id="ab" -> 400 invalid_input
+PASS  ID-xxxxxxxxxxxxxxxxxx: game_id="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx -> 400 invalid_input
+PASS  ID-CG%2f..%2fkeys: game_id="CG%2f..%2fkeys" -> 400 invalid_input
+PASS  ID-<script>alert(1)</: game_id="<script>alert(1)</script>" -> 400 invalid_input
+PASS  ID-CG-AI-0001?x=1: game_id="CG-AI-0001?x=1" -> 400 invalid_input
+PASS  PATH-f..%2fapi%2forg%2fkeys: /api/ai/v1/tambola/actions/..%2f..%2fapi%2forg%2fkeys -> 404 not_found
+PASS  PATH-actions/game_status%00: /api/ai/v1/tambola/actions/game_status%00 -> 404 not_found
+PASS  PATH-pi/ai/v1/../etc/passwd: /api/ai/v1/../etc/passwd -> 404 not_found
+PASS  PATH-tambola/%2e%2e/actions: /api/ai/v1/tambola/%2e%2e/actions -> 404 unknown_game
+PASS  PATH-//actions//game_status: /api/ai/v1//tambola//actions//game_status -> 404 not_found
+PASS  PATH-NOCALLS: game calls made by the path probes: 0
+PASS  CREATE_GAME-{"name":"X","start_at":"tomorrow","max_p: -> 400 invalid_input must be a date and time WITH a time zone
+PASS  CREATE_GAME-{"name":"X","start_at":"2026-11-14T17:15: -> 400 invalid_input must be at least 1
+PASS  CREATE_GAME-{"name":"X","start_at":"2026-11-14T17:15: -> 400 invalid_input must be at most 10000
+PASS  CREATE_GAME-{"name":"X","start_at":"2026-11-14T17:15: -> 400 invalid_input must be a whole number
+PASS  CREATE_GAME-{"name":"XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX: -> 400 invalid_input too long (at most 60 characters)
+PASS  CREATE_GAME-{"name":["a"],"start_at":"2026-11-14T17:: -> 400 invalid_input must be text
+FAIL  CREATE_GAME-{"name":"X","start_at":"2026-11-14T17:15: -> 200 ok 
+PASS  CREATE_GAME-{"name":"X","start_at":"2026-02-31T10:00: -> 400 game_refused 
+PASS  BODY-EMPTY: empty body -> 400 invalid_input
+PASS  BODY-BADJSON: invalid JSON -> 400
+PASS  BODY-ARRAY: array body -> 400
+PASS  BODY-8MB: 8 MB body -> 413 in 30 ms (limit 16384 B). NOTE: the whole body is read into memory before the size is checked, and only after authentication, the rate limit and one call to the game
+PASS  BODY-DEEP: deeply nested JSON -> 400
+PASS  IDEM-SHORT: short Idempotency-Key -> 400
+INFO  INJ-NAME-1: game name with injection text -> 400 invalid_input
+WARN  PII-FP-Annual Day 202: "Annual Day 2026 2026" -> 400 personal_data_refused (false positive: legitimate text refused)
+WARN  PII-FP-Q3 2025 2026 B: "Q3 2025 2026 Bash" -> 400 personal_data_refused (false positive: legitimate text refused)
+WARN  PII-FP-Secret Santa D: "Secret Santa Draw" -> 400 personal_data_refused (false positive: legitimate text refused)
+WARN  PII-FP-Team Alpha 123: "Team Alpha 12345678" -> 400 personal_data_refused (false positive: legitimate text refused)
+INFO  PII-FP-Floor 3 Hall 2: "Floor 3 Hall 2" -> 200 accepted
+PASS  PII-FN-call_me_nine_e: "call me nine eight seven six five four t" -> 400 game_refused
+PASS  PII-FN-mail_me:_rahul: "mail me: rahul at corp dot com" -> 400 game_refused
+PASS  PII-FN-r_a_h_u_l_@_c_: "r a h u l @ c o r p . c o m" -> 400 game_refused
+PASS  PII-FN-ninety_eight_s: "ninety eight seven six five four three t" -> 400 game_refused
+PASS  PII-FN-9​8​7​6​5​4​3​: "9​8​7​6​5​4​3​2​1​0" -> 400 game_refused
+PASS  PII-FN-९८७६५४३२१०: "९८७६५४३२१०" -> 400 game_refused
+INFO  TEXT-RTL: bidi/control characters in an announcement -> 400
+FAIL  ISO-READ: A reads B's game -> 403 game_refused_permission; a non-existent game -> 404 game_not_found (same answer = existence not leaked)
+PASS  ISO-change_settings: A -> B's game via change_settings -> 403 game_refused_permission
+PASS  ISO-announce: A -> B's game via announce -> 403 game_refused_permission
+PASS  ISO-cancel_game: A -> B's game via cancel_game -> 409 wrong_state
+PASS  ISO-list_guests: A -> B's game via list_guests -> 403 game_refused_permission
+PASS  ISO-live_handover: A -> B's game via live_handover -> 403 game_refused_permission
+PASS  ISO-list_activity: A -> B's game via list_activity -> 403 game_refused_permission
+PASS  ISO-clone_game: A -> B's game via clone_game -> 403 game_refused_permission
+PASS  ISO-erase_guest_data: A -> B's game via erase_guest_data -> 409 wrong_state
+PASS  ISO-create_payment_link: A -> B's game via create_payment_link -> 409 wrong_state
+PASS  ISO-game_timeline: A -> B's game via game_timeline -> 403 game_refused_permission
+PASS  ISO-UNCHANGED: B's game name is still "B Game"
+PASS  ISO-HOST: A's Host key on B's game -> 403 game_refused_permission
+INFO  ISO-HOST-LIST: Host list_games returns 0 game(s), fields: 
+PASS  ISO-ACTIVITY: A's own activity list has no entry for B's game (50 entries)
+INFO  ACTIVITY-SHAPE: entry fields: at,action,game_id,role,key_kind,status,ok,error_code,agent,replay
+PASS  CTA-create_payment_link: cta_ key -> create_payment_link: 403 role_not_allowed
+PASS  CTA-cancel_game: cta_ key -> cancel_game: 403 role_not_allowed
+PASS  CTA-erase_guest_data: cta_ key -> erase_guest_data: 403 role_not_allowed
+PASS  CTA-clone_game: cta_ key -> clone_game: 403 role_not_allowed
+PASS  CTA-retire_team_member: cta_ key -> retire_team_member: 403 role_not_allowed
+PASS  CTA-reopen_game: cta_ key -> reopen_game: 403 role_not_allowed
+PASS  CTA-request_fresh_ai_key: cta_ key -> request_fresh_ai_key: 403 role_not_allowed
+PASS  CTA-list_signin_keys: cta_ key -> list_signin_keys: 403 role_not_allowed
+INFO  CTA-NEXT: cta_ allowed_next_actions: game_status, change_settings, change_extra_settings, set_guest_invites, payment_status, list_games, team_overview, list_activity
+FAIL  CONFIRM-SELF: an AI that only reads the 409 answer can build the confirmed call itself: first call 409, second call (phrase + token copied from the first answer) -> 200. The gateway cannot tell a person's typing from the AI's.
+INFO  CONFIRM-REUSE: same token twice with new Idempotency-Keys: 200 then 409 (token is reusable for 10 minutes)
+PASS  SSRF-share-evil.example/paylink.h: https://evil.example/paylink.html?t=aaaaaaaaaaaaaa -> 400 invalid_input
+PASS  SSRF-share-27.0.0.1/paylink.html?: http://127.0.0.1/paylink.html?t=aaaaaaaaaaaaaaaaaa -> 400 invalid_input
+PASS  SSRF-share-27.0.0.1:52096/paylink: http://127.0.0.1:52096/paylink.html?t=aaaaaaaaaaaa -> 400 invalid_input
+PASS  SSRF-share-user:pw@127.0.0.1:5209: https://user:pw@127.0.0.1:52096/paylink.html?t=aaa -> 400 invalid_input
+PASS  SSRF-share-169.254.169.254/paylin: https://169.254.169.254/paylink.html?t=aaaaaaaaaaa -> 400 invalid_input
+PASS  SSRF-status: payment_status with a foreign host in the link -> 200; calls to hosts other than the game: 0 (the host in the link is ignored; only the 48-hex token is used)
+WARN  PAYTOKEN-URL: payment_status and share_payment_link are GET actions: the payment-link secret token travels in the URL query (172 chars) and so appears in access logs of every hop. The link is meant to be shared, but a token in a URL is logged.
+INFO  PAYTOKEN-FWD: calls the gateway made to the game for the token: ["http://127.0.0.1:52096/api/paylink/<token>"]
+PASS  ERR-DEAD-GAME: game unreachable -> 502 game_unreachable; the answer does not name the game's address
+PASS  ERR-NO-ORIGIN: GAME_ORIGIN_TAMBOLA unset -> 502 game_unreachable
+PASS  ERR-UNKNOWN-GAME: 404 unknown_game; stack trace present: false
+PASS  RATE-KEY: 60 calls a minute per key: first 429 at call #61 (limit says 60; read calls)
+PASS  RATE-HEADER: 429 carries Retry-After=60 and body retry_after_s=60
+PASS  RATE-IP: 120 calls a minute per IP: first 429 at call #121; calls reaching the game from unknown keys before the block: 120
+WARN  RATE-IP-SPOOF: rotating x-forwarded-for (no Cloudflare in front): 300 unknown-key calls, 429s=0, each made 1.0 game calls on average
+FAIL  RATE-FLOOD-RESET: limiter table is cleared when it passes 20000 entries: victim blocked=true, after 20001 other callers blocked=false (a flood of distinct IPs/keys erases everybody's limit)
+INFO  CARD-NOW: fields in an answer: ok, action, game, game_id, role, state, state_meaning, result, untrusted_fields, untrusted_note, say_to_organizer, allowed_next_actions, lifecycle, do_not, docs, request_id, gateway_version
+INFO  CARD-LINK: fields of one next-action link: action, title, why, method, endpoint, required_inputs, optional_inputs, needs_person_confirmation, idempotency_key
+GAP   SCREEN-NOW: an answer carries a chat-ready screen (numbered choices, image link, phone page link)
+
