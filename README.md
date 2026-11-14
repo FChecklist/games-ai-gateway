@@ -137,3 +137,15 @@ Keys are never stored: the gateway passes the caller's key to the game and keeps
 ## What could not be verified
 
 See `docs/OWNER_DECISIONS_AND_RISKS.md`, section "Not verified". In short: nothing was run against a live site; ChatGPT, Gemini, Claude and Grok were not tried against the OpenAPI file; the winner and prize hand-over path with real winners was not exercised.
+
+## The off-switch
+
+Three settings (Worker variables, or environment variables for the local server) are read on every request, so a change works at once:
+
+| Setting | Values | Effect |
+|---|---|---|
+| `GATEWAY_MODE` | `on` (default), `read_only`, `off` | `read_only`: every step that changes something answers 503 `gateway_read_only`; looking still works. `off`: every action answers 503 `gateway_paused`. A mode that cannot be read counts as `off`. |
+| `DISABLED_ACTIONS` | for example `reopen_game,cancel_game` | Those steps answer 503 `action_disabled`. |
+| `BLOCKED_KEY_IDS` | the 12-character `key_id` shown in the log | Calls with that key answer 403 `key_blocked`. |
+
+`GET /api/ai/v1/status` (no key needed) and `/healthz` always answer and say which mode the gateway is in. Nothing is sent to the game while the switch refuses. Tests: `test/killswitch.test.mjs`.

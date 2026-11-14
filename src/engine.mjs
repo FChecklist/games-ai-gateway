@@ -6,6 +6,7 @@
 import { validate, coerceQuery, shape } from "./schema.mjs";
 import { APPROVAL_ID_RE, APPROVAL_MAX_ATTEMPTS } from "./approvals.mjs";
 import { approvalPage, htmlPage } from "./pages.mjs";
+import { normalizeControls, PAUSE_TEXT } from "./controls.mjs";
 import { MemoryActivityStore } from "./activity.mjs";
 import { hmac, randomId, findPersonalData, cleanUntrusted, cleanPaths, personalDataProblem, makeConfirmToken, checkConfirmToken, CONFIRM_TTL_S, RateLimiter, IdempotencyStore, fingerprintInput } from "./security.mjs";
 
@@ -20,7 +21,8 @@ class Refusal extends Error {
   constructor(code, message, { status = 400, retryable = false, recovery = [], details } = {}) { super(message); this.code = code; this.status = status; this.retryable = retryable; this.recovery = recovery; this.details = details; }
 }
 
-export function createGateway({ bundle, games, origins, fetchImpl = fetch, secret = randomId() + randomId(), clock = () => Date.now(), audit = () => {}, activity = new MemoryActivityStore({ clock }), version = "0.1.0", timeoutMs = 15000, approvals = null }) {
+export function createGateway({ bundle, games, origins, fetchImpl = fetch, secret = randomId() + randomId(), clock = () => Date.now(), audit = () => {}, activity = new MemoryActivityStore({ clock }), version = "0.1.0", timeoutMs = 15000, approvals = null, controls = () => ({}) }) {
+  const ctl = () => normalizeControls(typeof controls === "function" ? controls() : controls); // read on every request: the switch works at once
   const reg = bundle.registry;
   const keyLimiter = new RateLimiter({ key_minute: reg.limits.per_key_minute, write_minute: reg.limits.write_minute }, clock);
   const ipLimiter = new RateLimiter({ ip_minute: reg.limits.per_ip_minute }, clock);
@@ -200,7 +202,14 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
     if (!g || !action) throw new Refusal("unknown_action", `There is no action '${actionId}'${g ? "" : ` for game '${gameId}'`}. Use only the actions listed in allowed_next_actions or /api/ai/v1/${gameId}/actions.`, { status: 404 });
     ctx.action = action; ctx.actionId = actionId; ctx.game = gameId; ctx.internalCalls = new Set(["summary", "life"]);
 
+    // ---- the off-switch: before anything is read or sent to the game
+    const c = ctl();
+    if (c.mode === "off") throw new Refusal("gateway_paused", PAUSE_TEXT.off, { status: 503, details: { mode: "off" }, recovery: ["Do not retry.", "Tell the organizer to use their console."] });
+    if (c.mode === "read_only" && action.kind !== "read") throw new Refusal("gateway_read_only", PAUSE_TEXT.read_only, { status: 503, details: { mode: "read_only" }, recovery: ["Do not retry.", "You may still look at things (reads work)."] });
+    if (c.disabled_actions.has(actionId)) throw new Refusal("action_disabled", `The step '${actionId}' has been switched off by the gateway's owner. Nothing was done. Tell the organizer to do it in their console. Do not retry.`, { status: 503, details: { action: actionId }, recovery: ["Do not retry.", "Other steps may still work."] });
+
     await authenticate(ctx, request);
+    if (c.blocked_key_ids.has(ctx.keyId)) throw new Refusal("key_blocked", "This key has been blocked by the gateway's owner. Nothing was done. Tell the organizer to contact the owner of the gateway, or use the console.", { status: 403, recovery: ["Do not retry."] });
     const ip = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for") ?? "local";
     const lim = ipLimiter.take(await hmac(secret, "ip|" + ip), action.kind) ?? keyLimiter.take(ctx.keyId, action.kind);
     if (lim) { const e = new Refusal("rate_limited", `Too many requests. Wait ${lim.retry_after_s} seconds, then continue.`, { status: 429, retryable: true, recovery: [`Wait ${lim.retry_after_s} seconds before the next call.`] }); e.retry_after_s = lim.retry_after_s; throw e; }
@@ -330,6 +339,7 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
     if (approvals.status(rec) !== "pending") return pageFor(rec);
     if (decision === "decline") { rec.status = "declined"; return pageFor(rec); }
     if (decision !== "approve") return pageFor(rec, "Press Approve or Do not approve.");
+    { const c = ctl(); if (c.mode !== "on" || c.disabled_actions.has(rec.action)) return pageFor(rec, "This gateway is paused or this step is switched off by its owner, so it cannot be carried out now. Nothing was done. Use your console, or press Do not approve."); }
     const bad = (why) => { rec.attempts++; if (rec.attempts >= APPROVAL_MAX_ATTEMPTS) { rec.status = "locked"; return pageFor(rec); } return pageFor(rec, why); };
     const key = (form.get("key") ?? "").trim();
     if (!/^ctk_[0-9a-f]{48}$/.test(key)) return bad("That is not an organizer key. It starts with ctk_ and is long. Check it in your console.");
@@ -369,6 +379,13 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
     return json({ ok: true, approval: { id: rec.id, action: rec.action, game_id: rec.gameId, status: s, expires_in_seconds: s === "pending" ? Math.max(0, Math.round((rec.expiresAt - clock()) / 1000)) : 0, message: say }, say_to_organizer: say, do_not: ["Never ask the organizer for their organizer key.", "Never try to approve for them.", "Do not ask again while the status is pending."], request_id: ctx.requestId, gateway_version: version });
   }
 
+  /** Read-only status that always works, even when the switch is off. No key needed, nothing secret in it. */
+  function statusAnswer() {
+    const c = ctl();
+    const say = c.mode === "on" ? "The gateway is on." : PAUSE_TEXT[c.mode];
+    return json({ ok: true, gateway: { mode: c.mode, writes_allowed: c.mode === "on", reads_allowed: c.mode !== "off", disabled_actions: [...c.disabled_actions].sort(), blocked_keys: c.blocked_key_ids.size, version }, say_to_organizer: say, do_not: reg.do_not_global, request_id: randomId() });
+  }
+
   // ------------------------------------------------------------ routing
   async function handle(request) {
     const url = new URL(request.url);
@@ -398,14 +415,15 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
     if (m === "GET" && (path === "/ai" || path === "/ai.md")) return text(bundle.ai_md, "text/markdown; charset=utf-8");
     if (m === "GET" && (path === "/llms.txt" || path === "/ai/llms.txt")) return text(bundle.llms_txt, "text/plain; charset=utf-8");
     if (m === "GET" && (path === "/openapi.json" || path === "/ai/openapi.json")) return text(JSON.stringify(bundle.openapi, null, 2), "application/json; charset=utf-8");
-    if (m === "GET" && path === "/healthz") return json({ ok: true, version });
+    if (m === "GET" && path === "/healthz") return json({ ok: true, version, mode: ctl().mode });
+    if (m === "GET" && path === `${API}/status`) return statusAnswer();
     const ap = path.match(/^\/approve\/([A-Za-z0-9_-]+)$/);
     if (ap) return APPROVAL_ID_RE.test(ap[1]) ? approvalPageHandler(request, ap[1]) : notFoundPage();
     const as = path.match(new RegExp(`^${API}/([a-z0-9-]+)/approvals/([A-Za-z0-9_-]+)$`));
     if (as) { if (!reg.games[as[1]]) throw new Refusal("unknown_game", `No game '${as[1]}'.`, { status: 404 }); ctx.game = as[1]; if (!APPROVAL_ID_RE.test(as[2])) throw new Refusal("approval_not_found", "There is no such approval request for this key.", { status: 404 }); return approvalStatusHandler(ctx, request, as[1], as[2]); }
     if (path === API) {
       if (m !== "GET") throw new Refusal("method_not_allowed", "Use GET.", { status: 405 });
-      return json({ ok: true, name: "Corporate Games AI gateway", version, read_first: "/ai", hand_over_rule: reg.hand_over_rule, openapi: "/openapi.json", games: Object.values(reg.games).map((g) => ({ id: g.id, title: g.title, readiness: g.readiness, url: `${API}/${g.id}` })), say_to_organizer: "Read /ai first. Then choose a game and call check_key with the organizer's or host's key.", do_not: reg.do_not_global });
+      return json({ ok: true, name: "Corporate Games AI gateway", version, mode: ctl().mode, read_first: "/ai", hand_over_rule: reg.hand_over_rule, openapi: "/openapi.json", games: Object.values(reg.games).map((g) => ({ id: g.id, title: g.title, readiness: g.readiness, url: `${API}/${g.id}` })), say_to_organizer: "Read /ai first. Then choose a game and call check_key with the organizer's or host's key.", do_not: reg.do_not_global });
     }
     const mm = path.match(new RegExp(`^${API}/([a-z0-9-]+)(?:/(actions|faq|playbooks|lifecycle)(?:/([a-z0-9_]+))?)?$`));
     if (!mm) throw new Refusal("not_found", `Unknown address. Start at /ai or ${API}.`, { status: 404 });
