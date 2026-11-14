@@ -272,7 +272,8 @@ test("O04 request_fresh_ai_key: typed sentence first; the new key is e-mailed to
   const r = await confirmed(acct.orgKey, "request_fresh_ai_key", {});
   assert.equal(r.status, 200, r.text);
   assert.deepEqual(Object.keys(r.json.result).sort(), ["expiresMs", "ok", "sent"].sort());
-  assert.ok(!KEY_SHAPE.test(r.text) && !/aiMessage|Authorization|paste this|your key is/i.test(r.text), "no key and no paste text in the answer (in the test setup the game cannot send mail and hands the key back: it is dropped)");
+  const noCard = JSON.stringify({ ...r.json, card: undefined, next_cards: undefined }); // (the instruction card legitimately names the Authorization header)
+  assert.ok(!KEY_SHAPE.test(r.text) && !/aiMessage|Authorization|paste this|your key is/i.test(noCard), "no key and no paste text in the answer (in the test setup the game cannot send mail and hands the key back: it is dropped)");
   assert.equal(typeof r.json.result.sent, "boolean"); // in the test setup the game usually cannot send mail (its allow-list is for the owner) and hands the key back: it is dropped
   assert.match(r.json.say_to_organizer, r.json.result.sent ? /e-mailed a fresh AI key/i : /could not e-mail/i);
   assert.equal((await read(acct.orgKey, "list_signin_keys", {})).json.result.keys.length, list0 + 1, "the game made one key (it is not shown anywhere)");

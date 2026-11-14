@@ -146,6 +146,37 @@ export function buildRegistry({ adapter, content, lifecycle = lifecycleDefault, 
   }
   for (const name of Object.keys(routes)) if (!usedRoutes.has(name) && name !== "whoami") fail(`route ${name} is declared but no action uses it`);
 
+  // ---------------------------------------------------------------- the Instruction Card of every action (audit section 9): what, how, where, why, when, cannot, can
+  const stageOf = (id) => { const sts = Object.entries(adapter.stateActions).filter(([, per]) => Object.values(per).some((l) => l.includes(id))).map(([s]) => s); return sts; };
+  for (const a of actions) {
+    const t = adapter.cards?.[a.id];
+    if (!t || !String(t.why ?? "").trim() || !String(t.when_note ?? "").trim() || !(t.cannot ?? []).length || !(t.can ?? []).length) { fail(`action ${a.id}: the Instruction Card needs why, when_note, cannot and can (games/tambola/cards.mjs)`); continue; }
+    const props = a.inputs.properties ?? {}; const req = new Set(a.inputs.required ?? []);
+    const asks = Object.keys(props).filter((n) => req.has(n) && n !== "game_id").map((n) => ({ field: n, question: props[n].ask ?? `What is the ${n.replace(/_/g, " ")}?`, type: props[n].type }));
+    const states = stageOf(a.id);
+    const needsPerson = a.human_approval ? "approval" : a.confirm ? (a.confirm.when ? "sentence_sometimes" : "sentence") : "none";
+    a.card = {
+      action: a.id, title: a.title,
+      what: plain(a.summary),
+      how: {
+        method: a.kind === "read" && Object.values(props).every((p) => p.type !== "array" && p.type !== "object") ? "GET" : "POST",
+        endpoint: `/api/ai/v1/${gid}/actions/${a.id}`,
+        headers: ["Authorization: Bearer <key>", ...(a.idempotency === "required" ? ["Idempotency-Key: <a new unique text of 8 to 64 characters; use the same one to retry>"] : [])],
+        ask_first: asks,
+        example_body: a.example,
+        person_step: needsPerson === "approval" ? "A person must approve on a page with their own organizer key. The AI asks, gives the person the page address and waits. The AI can never approve." : needsPerson === "none" ? null : `Ask the organizer in plain words. If they agree, ask them to type the sentence the answer shows${needsPerson === "sentence_sometimes" ? " (only in some cases; the answer says)" : ""}. Never type it for them.`,
+        then: "Read say_to_organizer, show the screen to the organizer unchanged, and follow only the numbered choices.",
+      },
+      where: { api: `/api/ai/v1/${gid}/actions/${a.id}`, card: `/api/ai/v1/${gid}/actions/${a.id}/card`, who: a.roles, limited_ai_key: a.ai_key ? "yes" : a.human_approval ? "can only ask; a person approves" : "no" },
+      why: plain(t.why),
+      when: { states, note: plain(t.when_note) },
+      cannot: [...t.cannot.map(plain), ...(a.roles.includes("host") ? [] : ["A Host key cannot do this."]), "The AI never pays and never presses a live game button.", ...a.do_not.map(plain)],
+      can: t.can.map(plain),
+    };
+  }
+  for (const id of Object.keys(adapter.cards ?? {})) if (!byId[id]) fail(`cards.mjs has a card for unknown action ${id}`);
+  for (const id of adapter.screen_order ?? []) if (!byId[id]) fail(`screen_order names unknown action ${id}`);
+
   // ---------------------------------------------------------------- states and hypermedia table
   for (const [st, perRole] of Object.entries(adapter.stateActions)) {
     if (!(st in adapter.states)) fail(`stateActions has unknown state ${st}`);
@@ -300,6 +331,7 @@ export function buildRegistry({ adapter, content, lifecycle = lifecycleDefault, 
   const game = {
     id: gid, title: adapter.title, readiness: adapter.readiness,
     credentials: adapter.credentials, states: adapter.states, status_map: adapter.statusMap, state_actions: adapter.stateActions,
+    screen_order: adapter.screen_order ?? [],
     routes, actions, common_actions: Object.values(common).sort((a, b) => a.common.localeCompare(b.common)),
     do_not: [...content.doNot], do_not_by_state: content.doNotByState,
     game_rules: { ...globals, inventory: classified, status_strings: statuses, constants: { max_invites_per_person: facts.max_invites_per_person, max_rounds: facts.max_rounds, demo_cap: facts.demo_cap, max_drafts: facts.max_drafts, draft_days: facts.draft_days, max_ahead_days: facts.max_ahead_days, paylink_ttl_days: facts.paylink_ttl_days, free_cap: facts.free_cap, grace_rounds: facts.grace_rounds, cohost_limit_default: facts.cohost_limit_default, pause_max_participants: facts.pause_max_participants, gst_on: facts.gst_on, payer_roles: facts.payer_roles }, packs, prize_houses: facts.prize_houses, invite_categories: facts.invite_categories },

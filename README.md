@@ -149,3 +149,9 @@ Three settings (Worker variables, or environment variables for the local server)
 | `BLOCKED_KEY_IDS` | the 12-character `key_id` shown in the log | Calls with that key answer 403 `key_blocked`. |
 
 `GET /api/ai/v1/status` (no key needed) and `/healthz` always answer and say which mode the gateway is in. Nothing is sent to the game while the switch refuses. Tests: `test/killswitch.test.mjs`.
+
+## Instruction Cards and the chat screen
+
+Every function has an **Instruction Card** (what, how, where, why, when, cannot, can). The text of the last four is written in `games/tambola/cards.mjs`; the build fails if any action lacks one. A card is in every answer (`card`), a short version for each next step is in `next_cards`, and `GET /api/ai/v1/tambola/actions/<step>/card` serves it without a key.
+
+Every answer, success or error, also carries a **screen** the AI shows to the person unchanged: `text` (plain words, at most 1000 characters, at most 6 numbered choices plus 0), `page_url` (the same screen as a phone page), `image_url` (the same screen as a picture, SVG) and `widget` (the same screen as a card with buttons). The page and the picture are signed web addresses that hold only the screen text for 24 hours; nothing is stored. A PNG version is not built yet. A real run of the worked example is in `docs/WORKED-EXAMPLE-make-a-game.md` (made by `node tools/record-worked-example.mjs`). Tests: `test/cards.test.mjs`.

@@ -25,7 +25,9 @@ const SUMMARY_SHAPE = {
   links: { console: true, guest: true, bigScreen: true },
 };
 
-export default {
+import { cards, screenOrder } from "./cards.mjs";
+
+const adapter = {
   id: "tambola",
   title: "Corporate Tambola",
   readiness: "READY",
@@ -443,3 +445,5 @@ export default {
     join_by_id: { support: "not_supported", note: "Guests join with their mobile number today. Joining by employee, associate, vendor or member id is not supported by the game." },
   },
 };
+adapter.cards = cards; adapter.screen_order = screenOrder;
+export default adapter;

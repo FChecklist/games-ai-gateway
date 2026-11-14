@@ -280,6 +280,18 @@
       "Where the game stands in its whole life: the stage, whether the state is final, what may happen next (a step by this API, by a person or by the system) and the lifecycle playbooks to follow."
     ],
     [
+      "screen",
+      "The screen to show the person UNCHANGED: text (plain words with numbered choices), choices (what each number does), page_url (the same screen as a phone page), image_url (the same screen as a picture) and widget (the same screen as a card with buttons). Offer only these numbered choices."
+    ],
+    [
+      "card",
+      "The Instruction Card of the step just done: what, how, where, why, when, cannot, can."
+    ],
+    [
+      "next_cards",
+      "A short card (what and when) for each next step, in the same words as the card of that step."
+    ],
+    [
       "allowed_next_actions",
       "Exact endpoint and inputs of every step that makes sense now. Use only these."
     ],
@@ -499,6 +511,38 @@
           ]
         }
       },
+      "screen_order": [
+        "create_game",
+        "change_settings",
+        "create_payment_link",
+        "share_payment_link",
+        "game_status",
+        "plan_start_time",
+        "set_guest_invites",
+        "change_extra_settings",
+        "payment_status",
+        "list_games",
+        "live_handover",
+        "announce",
+        "game_results",
+        "list_prizes",
+        "mark_prize_given",
+        "list_guests",
+        "game_timeline",
+        "cancel_game_preview",
+        "cancel_game",
+        "reopen_game",
+        "clone_game",
+        "report_link_status",
+        "erase_guest_data",
+        "list_game_control_requests",
+        "team_overview",
+        "list_activity",
+        "list_signin_keys",
+        "request_fresh_ai_key",
+        "retire_team_member",
+        "check_key"
+      ],
       "routes": {
         "whoami": {
           "method": "GET",
@@ -1349,7 +1393,46 @@
             }
           ],
           "proves_game_owner": false,
-          "ai_key": true
+          "ai_key": true,
+          "card": {
+            "action": "check_key",
+            "title": "Check the key and the role",
+            "what": "Tells you which role the key has (organizer or host). Call this first.",
+            "how": {
+              "method": "GET",
+              "endpoint": "/api/ai/v1/tambola/actions/check_key",
+              "headers": [
+                "Authorization: Bearer <key>"
+              ],
+              "ask_first": [],
+              "example_body": {},
+              "person_step": null,
+              "then": "Read say_to_organizer, show the screen to the organizer unchanged, and follow only the numbered choices."
+            },
+            "where": {
+              "api": "/api/ai/v1/tambola/actions/check_key",
+              "card": "/api/ai/v1/tambola/actions/check_key/card",
+              "who": [
+                "organizer",
+                "host"
+              ],
+              "limited_ai_key": "yes"
+            },
+            "why": "So you know whose key this is and what it may do, before you promise the organizer anything.",
+            "when": {
+              "states": [],
+              "note": "Always the first call of a conversation, and again whenever a call says the key was not accepted."
+            },
+            "cannot": [
+              "Cannot show the key itself.",
+              "Cannot tell you anything about other keys.",
+              "The AI never pays and never presses a live game button."
+            ],
+            "can": [
+              "Says if the key is an organizer key, the game's limited AI key or a Host key.",
+              "Says what the key may do and lists the next steps."
+            ]
+          }
         },
         {
           "id": "list_games",
@@ -1395,7 +1478,51 @@
             }
           ],
           "proves_game_owner": false,
-          "ai_key": true
+          "ai_key": true,
+          "card": {
+            "action": "list_games",
+            "title": "List the games",
+            "what": "Lists the recent games of the organizer's account with their start time and number of guests. A Host sees only the published games (no drafts) and nothing more about them. Guest names and numbers are never shown.",
+            "how": {
+              "method": "GET",
+              "endpoint": "/api/ai/v1/tambola/actions/list_games",
+              "headers": [
+                "Authorization: Bearer <key>"
+              ],
+              "ask_first": [],
+              "example_body": {},
+              "person_step": null,
+              "then": "Read say_to_organizer, show the screen to the organizer unchanged, and follow only the numbered choices."
+            },
+            "where": {
+              "api": "/api/ai/v1/tambola/actions/list_games",
+              "card": "/api/ai/v1/tambola/actions/list_games/card",
+              "who": [
+                "organizer",
+                "host"
+              ],
+              "limited_ai_key": "yes"
+            },
+            "why": "So the organizer can pick the right game by its name and start time, and you get the game id.",
+            "when": {
+              "states": [
+                "no_game",
+                "draft",
+                "cancelled",
+                "did_not_start"
+              ],
+              "note": "When the organizer talks about an existing game, or you do not yet know the game id."
+            },
+            "cannot": [
+              "Cannot show guests' names, numbers or e-mails.",
+              "A Host sees only published games, never drafts.",
+              "The AI never pays and never presses a live game button."
+            ],
+            "can": [
+              "Lists the recent games with start time and number of guests.",
+              "Gives the game id needed by every other step."
+            ]
+          }
         },
         {
           "id": "team_overview",
@@ -1441,7 +1568,48 @@
             }
           ],
           "proves_game_owner": false,
-          "ai_key": true
+          "ai_key": true,
+          "card": {
+            "action": "team_overview",
+            "title": "How many Hosts are set up",
+            "what": "Counts of Hosts and Co-hosts and whether each Host has finished set-up. Names, e-mails and mobile numbers are never shown. Hosts are added by the organizer in the console.",
+            "how": {
+              "method": "GET",
+              "endpoint": "/api/ai/v1/tambola/actions/team_overview",
+              "headers": [
+                "Authorization: Bearer <key>"
+              ],
+              "ask_first": [],
+              "example_body": {},
+              "person_step": null,
+              "then": "Read say_to_organizer, show the screen to the organizer unchanged, and follow only the numbered choices."
+            },
+            "where": {
+              "api": "/api/ai/v1/tambola/actions/team_overview",
+              "card": "/api/ai/v1/tambola/actions/team_overview/card",
+              "who": [
+                "organizer"
+              ],
+              "limited_ai_key": "yes"
+            },
+            "why": "So the organizer can see how many Hosts and Co-hosts they have and who still has to finish set-up.",
+            "when": {
+              "states": [
+                "no_game"
+              ],
+              "note": "Before a live game, when the organizer asks who will run it."
+            },
+            "cannot": [
+              "Cannot show names, e-mails or mobile numbers.",
+              "Cannot add Hosts: the organizer does that in the console.",
+              "A Host key cannot do this.",
+              "The AI never pays and never presses a live game button."
+            ],
+            "can": [
+              "Shows counts of Hosts and Co-hosts.",
+              "Shows whether each Host finished set-up, with the member id used by retire_team_member."
+            ]
+          }
         },
         {
           "id": "plan_start_time",
@@ -1489,7 +1657,56 @@
             }
           ],
           "proves_game_owner": false,
-          "ai_key": true
+          "ai_key": true,
+          "card": {
+            "action": "plan_start_time",
+            "title": "Turn a date and time into a game start",
+            "what": "Checks that a start date and time is allowed and shows it in Indian time. Changes nothing.",
+            "how": {
+              "method": "GET",
+              "endpoint": "/api/ai/v1/tambola/actions/plan_start_time",
+              "headers": [
+                "Authorization: Bearer <key>"
+              ],
+              "ask_first": [
+                {
+                  "field": "start_at",
+                  "question": "On which date and at what time should the game start? (include the time zone, for example 2026-12-05T16:00:00+05:30)",
+                  "type": "string"
+                }
+              ],
+              "example_body": {
+                "start_at": "{{start_at}}"
+              },
+              "person_step": null,
+              "then": "Read say_to_organizer, show the screen to the organizer unchanged, and follow only the numbered choices."
+            },
+            "where": {
+              "api": "/api/ai/v1/tambola/actions/plan_start_time",
+              "card": "/api/ai/v1/tambola/actions/plan_start_time/card",
+              "who": [
+                "organizer"
+              ],
+              "limited_ai_key": "yes"
+            },
+            "why": "So the start date and time is right before a game is made: it must be allowed and the organizer should see it in Indian time.",
+            "when": {
+              "states": [
+                "no_game"
+              ],
+              "note": "Before create_game or change_settings, whenever the organizer gives a date or time."
+            },
+            "cannot": [
+              "Changes nothing and saves nothing.",
+              "Cannot book a time that is in the past or too far ahead.",
+              "A Host key cannot do this.",
+              "The AI never pays and never presses a live game button."
+            ],
+            "can": [
+              "Says if the time is allowed.",
+              "Shows it in Indian time so you can read it back to the organizer."
+            ]
+          }
         },
         {
           "id": "create_game",
@@ -1675,7 +1892,75 @@
             }
           ],
           "proves_game_owner": true,
-          "ai_key": true
+          "ai_key": true,
+          "card": {
+            "action": "create_game",
+            "title": "Create a game (free draft)",
+            "what": "Creates a free draft. Guests cannot see it and nothing is paid or published. Up to 10 drafts at a time.",
+            "how": {
+              "method": "POST",
+              "endpoint": "/api/ai/v1/tambola/actions/create_game",
+              "headers": [
+                "Authorization: Bearer <key>"
+              ],
+              "ask_first": [
+                {
+                  "field": "name",
+                  "question": "What should the game be called? (this is shown to the guests)",
+                  "type": "string"
+                },
+                {
+                  "field": "start_at",
+                  "question": "On which date and at what time should the game start? (include the time zone, for example 2026-12-05T16:00:00+05:30)",
+                  "type": "string"
+                },
+                {
+                  "field": "max_players",
+                  "question": "At most how many people will play? (the price depends on this: see the price list in the FAQ)",
+                  "type": "integer"
+                }
+              ],
+              "example_body": {
+                "name": "Annual Day Game",
+                "start_at": "{{start_at}}",
+                "max_players": 100,
+                "calling_speed_seconds": 12,
+                "tickets": 1,
+                "rounds": 1
+              },
+              "person_step": null,
+              "then": "Read say_to_organizer, show the screen to the organizer unchanged, and follow only the numbered choices."
+            },
+            "where": {
+              "api": "/api/ai/v1/tambola/actions/create_game",
+              "card": "/api/ai/v1/tambola/actions/create_game/card",
+              "who": [
+                "organizer"
+              ],
+              "limited_ai_key": "yes"
+            },
+            "why": "So the organizer has a free draft to look at and change before anything is paid or published.",
+            "when": {
+              "states": [
+                "no_game",
+                "cancelled",
+                "did_not_start"
+              ],
+              "note": "When there is no game yet, or after a game was cancelled or did not start. The start time must be allowed (see plan_start_time)."
+            },
+            "cannot": [
+              "Cannot publish, pay or invite anyone.",
+              "Cannot take names, numbers or e-mails: there is no field for them.",
+              "Refused when the organizer already has the most drafts allowed.",
+              "A Host key cannot do this.",
+              "The AI never pays and never presses a live game button."
+            ],
+            "can": [
+              "Makes a free draft that nobody can see.",
+              "Sets name, start time, size, calling speed, tickets and rounds.",
+              "Gives the game id for every next step."
+            ]
+          }
         },
         {
           "id": "game_status",
@@ -1804,7 +2089,57 @@
             }
           ],
           "proves_game_owner": true,
-          "ai_key": true
+          "ai_key": true,
+          "card": {
+            "action": "game_status",
+            "title": "Read the whole game",
+            "what": "Everything saved about the game, its state, the next steps and the price. Safe to call at any time.",
+            "how": {
+              "method": "GET",
+              "endpoint": "/api/ai/v1/tambola/actions/game_status",
+              "headers": [
+                "Authorization: Bearer <key>"
+              ],
+              "ask_first": [],
+              "example_body": {
+                "game_id": "{{game_id}}"
+              },
+              "person_step": null,
+              "then": "Read say_to_organizer, show the screen to the organizer unchanged, and follow only the numbered choices."
+            },
+            "where": {
+              "api": "/api/ai/v1/tambola/actions/game_status",
+              "card": "/api/ai/v1/tambola/actions/game_status/card",
+              "who": [
+                "organizer",
+                "host"
+              ],
+              "limited_ai_key": "yes"
+            },
+            "why": "So you and the organizer both see the same truth about the game before deciding what to do next.",
+            "when": {
+              "states": [
+                "no_game",
+                "draft",
+                "awaiting_payment",
+                "scheduled",
+                "running",
+                "ended",
+                "cancelled",
+                "did_not_start"
+              ],
+              "note": "At any time. Safe. Call it again after anything changes, and whenever you are unsure."
+            },
+            "cannot": [
+              "Cannot change anything.",
+              "Never shows guests' names, numbers or e-mails.",
+              "The AI never pays and never presses a live game button."
+            ],
+            "can": [
+              "Shows everything saved about the game, its state and the price.",
+              "Lists the steps that are possible right now."
+            ]
+          }
         },
         {
           "id": "change_settings",
@@ -2062,7 +2397,66 @@
             }
           ],
           "proves_game_owner": true,
-          "ai_key": true
+          "ai_key": true,
+          "card": {
+            "action": "change_settings",
+            "title": "Change the game settings and prizes",
+            "what": "Changes name, start time, size, speed, tickets, rounds and the prize list. The prize list REPLACES the old one: always send every prize.",
+            "how": {
+              "method": "POST",
+              "endpoint": "/api/ai/v1/tambola/actions/change_settings",
+              "headers": [
+                "Authorization: Bearer <key>"
+              ],
+              "ask_first": [],
+              "example_body": {
+                "game_id": "{{game_id}}",
+                "prizes": [
+                  {
+                    "house": "early5",
+                    "place": 1,
+                    "text": "Gift voucher worth Rs 500"
+                  },
+                  {
+                    "house": "full",
+                    "place": 1,
+                    "text": "Gift voucher worth Rs 1000"
+                  }
+                ]
+              },
+              "person_step": null,
+              "then": "Read say_to_organizer, show the screen to the organizer unchanged, and follow only the numbered choices."
+            },
+            "where": {
+              "api": "/api/ai/v1/tambola/actions/change_settings",
+              "card": "/api/ai/v1/tambola/actions/change_settings/card",
+              "who": [
+                "organizer"
+              ],
+              "limited_ai_key": "yes"
+            },
+            "why": "So the organizer can fix the name, time, size, speed, tickets, rounds and prizes until the game starts.",
+            "when": {
+              "states": [
+                "draft",
+                "awaiting_payment",
+                "scheduled"
+              ],
+              "note": "While the game is a draft, waiting for payment or scheduled, never once it is running."
+            },
+            "cannot": [
+              "Cannot change a game that has started.",
+              "Cannot take links or personal data in any field.",
+              "The prize list REPLACES the old one: send every prize every time.",
+              "A Host key cannot do this.",
+              "The AI never pays and never presses a live game button."
+            ],
+            "can": [
+              "Changes name, start time, size, speed, tickets and rounds.",
+              "Sets the whole prize list.",
+              "Shows the saved game back so you can read it out."
+            ]
+          }
         },
         {
           "id": "set_guest_invites",
@@ -2225,7 +2619,63 @@
             }
           ],
           "proves_game_owner": true,
-          "ai_key": true
+          "ai_key": true,
+          "card": {
+            "action": "set_guest_invites",
+            "title": "Allow guests to invite others",
+            "what": "Switches guest invitations on or off and sets how many people each guest may invite and which kinds of guests.",
+            "how": {
+              "method": "POST",
+              "endpoint": "/api/ai/v1/tambola/actions/set_guest_invites",
+              "headers": [
+                "Authorization: Bearer <key>"
+              ],
+              "ask_first": [
+                {
+                  "field": "on",
+                  "question": "Should guests be allowed to invite other people?",
+                  "type": "boolean"
+                }
+              ],
+              "example_body": {
+                "game_id": "{{game_id}}",
+                "on": true,
+                "per_guest": 2,
+                "categories": [
+                  "colleagues"
+                ]
+              },
+              "person_step": null,
+              "then": "Read say_to_organizer, show the screen to the organizer unchanged, and follow only the numbered choices."
+            },
+            "where": {
+              "api": "/api/ai/v1/tambola/actions/set_guest_invites",
+              "card": "/api/ai/v1/tambola/actions/set_guest_invites/card",
+              "who": [
+                "organizer"
+              ],
+              "limited_ai_key": "yes"
+            },
+            "why": "So the organizer decides whether guests may invite others, how many, and which kinds of guests.",
+            "when": {
+              "states": [
+                "draft",
+                "awaiting_payment",
+                "scheduled"
+              ],
+              "note": "Before the game starts; usually after the basic settings are done."
+            },
+            "cannot": [
+              "Cannot send invitations itself.",
+              "Cannot take names or e-mails of anyone to invite.",
+              "A Host key cannot do this.",
+              "The AI never pays and never presses a live game button."
+            ],
+            "can": [
+              "Switches invitations on or off.",
+              "Sets how many people each guest may invite and which kinds of guests."
+            ]
+          }
         },
         {
           "id": "create_payment_link",
@@ -2286,7 +2736,53 @@
             }
           ],
           "proves_game_owner": true,
-          "ai_key": false
+          "ai_key": false,
+          "card": {
+            "action": "create_payment_link",
+            "title": "Create the payment link",
+            "what": "Makes ONE payment link for the game that a person (for example the finance team) opens and pays on the payment page. A new link cancels the old one. The AI never pays.",
+            "how": {
+              "method": "POST",
+              "endpoint": "/api/ai/v1/tambola/actions/create_payment_link",
+              "headers": [
+                "Authorization: Bearer <key>",
+                "Idempotency-Key: <a new unique text of 8 to 64 characters; use the same one to retry>"
+              ],
+              "ask_first": [],
+              "example_body": {
+                "game_id": "{{game_id}}"
+              },
+              "person_step": "Ask the organizer in plain words. If they agree, ask them to type the sentence the answer shows. Never type it for them.",
+              "then": "Read say_to_organizer, show the screen to the organizer unchanged, and follow only the numbered choices."
+            },
+            "where": {
+              "api": "/api/ai/v1/tambola/actions/create_payment_link",
+              "card": "/api/ai/v1/tambola/actions/create_payment_link/card",
+              "who": [
+                "organizer"
+              ],
+              "limited_ai_key": "no"
+            },
+            "why": "So a person (for example the finance team) can pay for the game on the payment page. The AI never pays.",
+            "when": {
+              "states": [
+                "draft",
+                "awaiting_payment"
+              ],
+              "note": "When the draft is final and the organizer clearly wants to pay. Ask first: a new link cancels the earlier one."
+            },
+            "cannot": [
+              "Cannot pay, and cannot take any card or bank detail.",
+              "Cannot send the link to anyone: the organizer sends it.",
+              "Not available to the game's limited AI key.",
+              "A Host key cannot do this.",
+              "The AI never pays and never presses a live game button."
+            ],
+            "can": [
+              "Makes ONE payment link for the game.",
+              "Gives the price so you can tell the organizer."
+            ]
+          }
         },
         {
           "id": "share_payment_link",
@@ -2339,7 +2835,57 @@
           ],
           "proves_game_owner": true,
           "ai_key": false,
-          "ai_key_note": "the game would allow it, the gateway never offers it to an AI key"
+          "ai_key_note": "the game would allow it, the gateway never offers it to an AI key",
+          "card": {
+            "action": "share_payment_link",
+            "title": "Prepare a message that shares the payment link",
+            "what": "Writes a ready message (with the game name, the price and the link) for the organizer to copy and send themself. The system sends nothing.",
+            "how": {
+              "method": "GET",
+              "endpoint": "/api/ai/v1/tambola/actions/share_payment_link",
+              "headers": [
+                "Authorization: Bearer <key>"
+              ],
+              "ask_first": [
+                {
+                  "field": "payment_link_url",
+                  "question": "Paste the payment link made in the earlier step.",
+                  "type": "string"
+                }
+              ],
+              "example_body": {
+                "game_id": "{{game_id}}",
+                "payment_link_url": "{{payment_link_url}}"
+              },
+              "person_step": null,
+              "then": "Read say_to_organizer, show the screen to the organizer unchanged, and follow only the numbered choices."
+            },
+            "where": {
+              "api": "/api/ai/v1/tambola/actions/share_payment_link",
+              "card": "/api/ai/v1/tambola/actions/share_payment_link/card",
+              "who": [
+                "organizer"
+              ],
+              "limited_ai_key": "no"
+            },
+            "why": "So the organizer has a ready message with the game name, price and link to copy and send themself.",
+            "when": {
+              "states": [
+                "draft",
+                "awaiting_payment"
+              ],
+              "note": "After create_payment_link, while the game is waiting for payment."
+            },
+            "cannot": [
+              "Cannot send the message: the system sends nothing.",
+              "Cannot pay.",
+              "A Host key cannot do this.",
+              "The AI never pays and never presses a live game button."
+            ],
+            "can": [
+              "Writes a ready message the organizer can copy."
+            ]
+          }
         },
         {
           "id": "payment_status",
@@ -2401,7 +2947,51 @@
             }
           ],
           "proves_game_owner": true,
-          "ai_key": true
+          "ai_key": true,
+          "card": {
+            "action": "payment_status",
+            "title": "Has the game been paid?",
+            "what": "Tells whether the game has been paid. Give the payment link too to see whether it is still open, paid, expired or being confirmed.",
+            "how": {
+              "method": "GET",
+              "endpoint": "/api/ai/v1/tambola/actions/payment_status",
+              "headers": [
+                "Authorization: Bearer <key>"
+              ],
+              "ask_first": [],
+              "example_body": {
+                "game_id": "{{game_id}}"
+              },
+              "person_step": null,
+              "then": "Read say_to_organizer, show the screen to the organizer unchanged, and follow only the numbered choices."
+            },
+            "where": {
+              "api": "/api/ai/v1/tambola/actions/payment_status",
+              "card": "/api/ai/v1/tambola/actions/payment_status/card",
+              "who": [
+                "organizer"
+              ],
+              "limited_ai_key": "yes"
+            },
+            "why": "So you can tell the organizer if the game has been paid, without asking them to look.",
+            "when": {
+              "states": [
+                "draft",
+                "awaiting_payment",
+                "scheduled"
+              ],
+              "note": "After the payment link was shared, and whenever the organizer asks if it is paid."
+            },
+            "cannot": [
+              "Cannot pay or mark anything as paid.",
+              "Cannot show card or bank details.",
+              "A Host key cannot do this.",
+              "The AI never pays and never presses a live game button."
+            ],
+            "can": [
+              "Says if the game is paid, or the link is open, expired or being confirmed."
+            ]
+          }
         },
         {
           "id": "cancel_game_preview",
@@ -2451,7 +3041,54 @@
             }
           ],
           "proves_game_owner": true,
-          "ai_key": false
+          "ai_key": false,
+          "card": {
+            "action": "cancel_game_preview",
+            "title": "What would cancelling do?",
+            "what": "Shows whether the game can be cancelled and what happens to any payment (it becomes credit; there are no refunds).",
+            "how": {
+              "method": "GET",
+              "endpoint": "/api/ai/v1/tambola/actions/cancel_game_preview",
+              "headers": [
+                "Authorization: Bearer <key>"
+              ],
+              "ask_first": [],
+              "example_body": {
+                "game_id": "{{game_id}}"
+              },
+              "person_step": null,
+              "then": "Read say_to_organizer, show the screen to the organizer unchanged, and follow only the numbered choices."
+            },
+            "where": {
+              "api": "/api/ai/v1/tambola/actions/cancel_game_preview",
+              "card": "/api/ai/v1/tambola/actions/cancel_game_preview/card",
+              "who": [
+                "organizer"
+              ],
+              "limited_ai_key": "no"
+            },
+            "why": "So the organizer knows exactly what cancelling would do before it is done.",
+            "when": {
+              "states": [
+                "draft",
+                "awaiting_payment",
+                "scheduled",
+                "cancelled"
+              ],
+              "note": "Always before cancel_game; also when the organizer only wonders what would happen."
+            },
+            "cannot": [
+              "Changes nothing.",
+              "Cannot cancel.",
+              "Cannot refund: a paid game becomes credit, there are no refunds.",
+              "A Host key cannot do this.",
+              "The AI never pays and never presses a live game button."
+            ],
+            "can": [
+              "Says if the game can be cancelled.",
+              "Says what happens to any payment and how much credit it leaves."
+            ]
+          }
         },
         {
           "id": "cancel_game",
@@ -2519,7 +3156,56 @@
             }
           ],
           "proves_game_owner": true,
-          "ai_key": false
+          "ai_key": false,
+          "card": {
+            "action": "cancel_game",
+            "title": "Cancel the game",
+            "what": "Cancels a game that has not started. A paid game becomes credit for the next game (no refund). This cannot be undone.",
+            "how": {
+              "method": "POST",
+              "endpoint": "/api/ai/v1/tambola/actions/cancel_game",
+              "headers": [
+                "Authorization: Bearer <key>",
+                "Idempotency-Key: <a new unique text of 8 to 64 characters; use the same one to retry>"
+              ],
+              "ask_first": [],
+              "example_body": {
+                "game_id": "{{game_id}}"
+              },
+              "person_step": "A person must approve on a page with their own organizer key. The AI asks, gives the person the page address and waits. The AI can never approve.",
+              "then": "Read say_to_organizer, show the screen to the organizer unchanged, and follow only the numbered choices."
+            },
+            "where": {
+              "api": "/api/ai/v1/tambola/actions/cancel_game",
+              "card": "/api/ai/v1/tambola/actions/cancel_game/card",
+              "who": [
+                "organizer"
+              ],
+              "limited_ai_key": "can only ask; a person approves"
+            },
+            "why": "So the organizer can stop a game that has not started. This cannot be undone.",
+            "when": {
+              "states": [
+                "draft",
+                "awaiting_payment",
+                "scheduled"
+              ],
+              "note": "Only when the organizer clearly asked, after cancel_game_preview. Only while the game is a draft, waiting for payment or scheduled."
+            },
+            "cannot": [
+              "Cannot cancel a running or finished game.",
+              "Cannot refund: a paid game becomes credit.",
+              "For a PAID game only a person can approve it, on a page, with their own organizer key. The AI cannot.",
+              "The limited AI key cannot cancel a game that was never paid.",
+              "A Host key cannot do this.",
+              "The AI never pays and never presses a live game button."
+            ],
+            "can": [
+              "Cancels the game.",
+              "Turns a payment into credit for a later game.",
+              "Offers reopen_game or clone_game afterwards."
+            ]
+          }
         },
         {
           "id": "list_guests",
@@ -2584,7 +3270,50 @@
             }
           ],
           "proves_game_owner": true,
-          "ai_key": true
+          "ai_key": true,
+          "card": {
+            "action": "list_guests",
+            "title": "Count the guests",
+            "what": "How many guests have joined, with ticket ids only. Names and mobile numbers are never shown.",
+            "how": {
+              "method": "GET",
+              "endpoint": "/api/ai/v1/tambola/actions/list_guests",
+              "headers": [
+                "Authorization: Bearer <key>"
+              ],
+              "ask_first": [],
+              "example_body": {
+                "game_id": "{{game_id}}"
+              },
+              "person_step": null,
+              "then": "Read say_to_organizer, show the screen to the organizer unchanged, and follow only the numbered choices."
+            },
+            "where": {
+              "api": "/api/ai/v1/tambola/actions/list_guests",
+              "card": "/api/ai/v1/tambola/actions/list_guests/card",
+              "who": [
+                "organizer",
+                "host"
+              ],
+              "limited_ai_key": "yes"
+            },
+            "why": "So the organizer can see how many guests have joined.",
+            "when": {
+              "states": [
+                "scheduled",
+                "running"
+              ],
+              "note": "While the game is scheduled or running."
+            },
+            "cannot": [
+              "Never shows names, numbers or e-mails.",
+              "Cannot remove or add guests.",
+              "The AI never pays and never presses a live game button."
+            ],
+            "can": [
+              "Shows how many guests joined, with ticket ids only."
+            ]
+          }
         },
         {
           "id": "game_results",
@@ -2636,7 +3365,50 @@
             }
           ],
           "proves_game_owner": false,
-          "ai_key": true
+          "ai_key": true,
+          "card": {
+            "action": "game_results",
+            "title": "Winners so far (ticket level)",
+            "what": "Which prizes have been won, in which round, and by how many tickets. The winners are decided by the software only.",
+            "how": {
+              "method": "GET",
+              "endpoint": "/api/ai/v1/tambola/actions/game_results",
+              "headers": [
+                "Authorization: Bearer <key>"
+              ],
+              "ask_first": [],
+              "example_body": {
+                "game_id": "{{game_id}}"
+              },
+              "person_step": null,
+              "then": "Read say_to_organizer, show the screen to the organizer unchanged, and follow only the numbered choices."
+            },
+            "where": {
+              "api": "/api/ai/v1/tambola/actions/game_results",
+              "card": "/api/ai/v1/tambola/actions/game_results/card",
+              "who": [
+                "organizer",
+                "host"
+              ],
+              "limited_ai_key": "yes"
+            },
+            "why": "So the organizer can see which prizes were won and in which round.",
+            "when": {
+              "states": [
+                "running",
+                "ended"
+              ],
+              "note": "While the game runs and after it ended."
+            },
+            "cannot": [
+              "Cannot pick or change winners: the software decides them.",
+              "Never shows winners' names or numbers.",
+              "The AI never pays and never presses a live game button."
+            ],
+            "can": [
+              "Shows which prizes were won, in which round, and by how many tickets."
+            ]
+          }
         },
         {
           "id": "list_prizes",
@@ -2692,7 +3464,50 @@
             }
           ],
           "proves_game_owner": true,
-          "ai_key": true
+          "ai_key": true,
+          "card": {
+            "action": "list_prizes",
+            "title": "Prizes won and whether they were handed over",
+            "what": "Prizes won, by ticket number, and whether each has been given. Winners' names and numbers are never shown here; the organizer sees them in the console.",
+            "how": {
+              "method": "GET",
+              "endpoint": "/api/ai/v1/tambola/actions/list_prizes",
+              "headers": [
+                "Authorization: Bearer <key>"
+              ],
+              "ask_first": [],
+              "example_body": {
+                "game_id": "{{game_id}}"
+              },
+              "person_step": null,
+              "then": "Read say_to_organizer, show the screen to the organizer unchanged, and follow only the numbered choices."
+            },
+            "where": {
+              "api": "/api/ai/v1/tambola/actions/list_prizes",
+              "card": "/api/ai/v1/tambola/actions/list_prizes/card",
+              "who": [
+                "organizer",
+                "host"
+              ],
+              "limited_ai_key": "yes"
+            },
+            "why": "So the organizer can see which prizes are won and which still have to be given.",
+            "when": {
+              "states": [
+                "running",
+                "ended"
+              ],
+              "note": "During and after the game."
+            },
+            "cannot": [
+              "Never shows winners' names or numbers: the organizer sees them in the console.",
+              "Cannot change a prize.",
+              "The AI never pays and never presses a live game button."
+            ],
+            "can": [
+              "Lists prizes won by ticket number and whether each has been given."
+            ]
+          }
         },
         {
           "id": "mark_prize_given",
@@ -2791,7 +3606,81 @@
             }
           ],
           "proves_game_owner": true,
-          "ai_key": true
+          "ai_key": true,
+          "card": {
+            "action": "mark_prize_given",
+            "title": "Tick a prize as handed over",
+            "what": "Marks one prize as given to the winner (or takes the tick back).",
+            "how": {
+              "method": "POST",
+              "endpoint": "/api/ai/v1/tambola/actions/mark_prize_given",
+              "headers": [
+                "Authorization: Bearer <key>"
+              ],
+              "ask_first": [
+                {
+                  "field": "round",
+                  "question": "Which round?",
+                  "type": "integer"
+                },
+                {
+                  "field": "house",
+                  "question": "Which prize type?",
+                  "type": "string"
+                },
+                {
+                  "field": "place",
+                  "question": "Which winner place?",
+                  "type": "integer"
+                },
+                {
+                  "field": "ticket",
+                  "question": "Which ticket number won?",
+                  "type": "integer"
+                },
+                {
+                  "field": "given",
+                  "question": "Has it been handed over?",
+                  "type": "boolean"
+                }
+              ],
+              "example_body": {
+                "game_id": "{{game_id}}",
+                "round": 1,
+                "house": "early5",
+                "place": 1,
+                "ticket": 1,
+                "given": true
+              },
+              "person_step": null,
+              "then": "Read say_to_organizer, show the screen to the organizer unchanged, and follow only the numbered choices."
+            },
+            "where": {
+              "api": "/api/ai/v1/tambola/actions/mark_prize_given",
+              "card": "/api/ai/v1/tambola/actions/mark_prize_given/card",
+              "who": [
+                "organizer",
+                "host"
+              ],
+              "limited_ai_key": "yes"
+            },
+            "why": "So the organizer keeps a true record of which prizes have reached their winners.",
+            "when": {
+              "states": [
+                "running",
+                "ended"
+              ],
+              "note": "Only after a person confirms the prize was handed over."
+            },
+            "cannot": [
+              "Cannot give a prize or pay anyone.",
+              "Cannot decide who wins.",
+              "The AI never pays and never presses a live game button."
+            ],
+            "can": [
+              "Marks one prize as given, or takes the tick back."
+            ]
+          }
         },
         {
           "id": "announce",
@@ -2851,7 +3740,59 @@
             }
           ],
           "proves_game_owner": true,
-          "ai_key": true
+          "ai_key": true,
+          "card": {
+            "action": "announce",
+            "title": "Send a message to every guest's phone",
+            "what": "Shows one short message (160 characters, no links, no personal data) on every phone and the big screen. Send an empty text to clear it.",
+            "how": {
+              "method": "POST",
+              "endpoint": "/api/ai/v1/tambola/actions/announce",
+              "headers": [
+                "Authorization: Bearer <key>",
+                "Idempotency-Key: <a new unique text of 8 to 64 characters; use the same one to retry>"
+              ],
+              "ask_first": [
+                {
+                  "field": "text",
+                  "question": "What should the message say? (no links, no names or numbers)",
+                  "type": "string"
+                }
+              ],
+              "example_body": {
+                "game_id": "{{game_id}}",
+                "text": "Next round starts in 5 minutes."
+              },
+              "person_step": null,
+              "then": "Read say_to_organizer, show the screen to the organizer unchanged, and follow only the numbered choices."
+            },
+            "where": {
+              "api": "/api/ai/v1/tambola/actions/announce",
+              "card": "/api/ai/v1/tambola/actions/announce/card",
+              "who": [
+                "organizer",
+                "host"
+              ],
+              "limited_ai_key": "yes"
+            },
+            "why": "So the organizer can show one short message to every guest during the event.",
+            "when": {
+              "states": [
+                "scheduled",
+                "running"
+              ],
+              "note": "While the game is scheduled or running, only when the organizer gives the words."
+            },
+            "cannot": [
+              "No links, no personal data, at most 160 characters.",
+              "Cannot reply to a guest.",
+              "The AI never pays and never presses a live game button."
+            ],
+            "can": [
+              "Shows one message on every phone and the big screen.",
+              "Clears the message when you send an empty text."
+            ]
+          }
         },
         {
           "id": "live_handover",
@@ -2917,7 +3858,57 @@
             }
           ],
           "proves_game_owner": true,
-          "ai_key": true
+          "ai_key": true,
+          "card": {
+            "action": "live_handover",
+            "title": "Hand a live step to the person (the AI presses nothing)",
+            "what": "AI hand-over rule. Live steps (start the game, pause, resume, stop, next number, draw now, approve or decide a claim) are never pressed by the AI and nothing is filed in the game. This gives you the game's own page address and the one sentence to say: what the person must press and when. For a game run by the clock (Corporate Tambola in its normal mode) there is no button for start, numbers or claims: it says so and gives the live game page to watch. If the game is in host-calling mode, a Host presses Next number for every number: it hands that over. A game of more than the game's pause limit has no pause, resume or stop at all: it says so.",
+            "how": {
+              "method": "GET",
+              "endpoint": "/api/ai/v1/tambola/actions/live_handover",
+              "headers": [
+                "Authorization: Bearer <key>"
+              ],
+              "ask_first": [
+                {
+                  "field": "step",
+                  "question": "Which live step is it: start, pause, resume, stop, next number, draw now or a claim?",
+                  "type": "string"
+                }
+              ],
+              "example_body": {
+                "game_id": "{{game_id}}",
+                "step": "pause"
+              },
+              "person_step": null,
+              "then": "Read say_to_organizer, show the screen to the organizer unchanged, and follow only the numbered choices."
+            },
+            "where": {
+              "api": "/api/ai/v1/tambola/actions/live_handover",
+              "card": "/api/ai/v1/tambola/actions/live_handover/card",
+              "who": [
+                "organizer",
+                "host"
+              ],
+              "limited_ai_key": "yes"
+            },
+            "why": "So the live buttons stay in human hands: this tells you who presses what and gives the person the right page.",
+            "when": {
+              "states": [
+                "scheduled",
+                "running"
+              ],
+              "note": "When the game is about to start or is running and the organizer asks to start, pause, resume, stop or draw."
+            },
+            "cannot": [
+              "The AI never presses start, pause, resume, stop, next number, draw now or decides a claim.",
+              "Changes nothing.",
+              "The AI never pays and never presses a live game button."
+            ],
+            "can": [
+              "Gives the person the page where they press the button and says what to press."
+            ]
+          }
         },
         {
           "id": "list_game_control_requests",
@@ -2967,7 +3958,48 @@
             }
           ],
           "proves_game_owner": true,
-          "ai_key": true
+          "ai_key": true,
+          "card": {
+            "action": "list_game_control_requests",
+            "title": "Open pause/stop requests",
+            "what": "Requests to pause, resume or stop that are waiting for the organizer's approval.",
+            "how": {
+              "method": "GET",
+              "endpoint": "/api/ai/v1/tambola/actions/list_game_control_requests",
+              "headers": [
+                "Authorization: Bearer <key>"
+              ],
+              "ask_first": [],
+              "example_body": {
+                "game_id": "{{game_id}}"
+              },
+              "person_step": null,
+              "then": "Read say_to_organizer, show the screen to the organizer unchanged, and follow only the numbered choices."
+            },
+            "where": {
+              "api": "/api/ai/v1/tambola/actions/list_game_control_requests",
+              "card": "/api/ai/v1/tambola/actions/list_game_control_requests/card",
+              "who": [
+                "organizer"
+              ],
+              "limited_ai_key": "yes"
+            },
+            "why": "So the organizer sees pause, resume or stop requests that are waiting for them.",
+            "when": {
+              "states": [
+                "running"
+              ],
+              "note": "While the game is running."
+            },
+            "cannot": [
+              "Cannot approve or refuse a request: only the organizer does, in the console.",
+              "A Host key cannot do this.",
+              "The AI never pays and never presses a live game button."
+            ],
+            "can": [
+              "Lists the requests that are waiting for approval."
+            ]
+          }
         },
         {
           "id": "game_timeline",
@@ -3017,7 +4049,51 @@
             }
           ],
           "proves_game_owner": true,
-          "ai_key": true
+          "ai_key": true,
+          "card": {
+            "action": "game_timeline",
+            "title": "When the game ends and the data is erased",
+            "what": "When the game is scheduled to end, whether it started, and when guest data is erased.",
+            "how": {
+              "method": "GET",
+              "endpoint": "/api/ai/v1/tambola/actions/game_timeline",
+              "headers": [
+                "Authorization: Bearer <key>"
+              ],
+              "ask_first": [],
+              "example_body": {
+                "game_id": "{{game_id}}"
+              },
+              "person_step": null,
+              "then": "Read say_to_organizer, show the screen to the organizer unchanged, and follow only the numbered choices."
+            },
+            "where": {
+              "api": "/api/ai/v1/tambola/actions/game_timeline",
+              "card": "/api/ai/v1/tambola/actions/game_timeline/card",
+              "who": [
+                "organizer",
+                "host"
+              ],
+              "limited_ai_key": "yes"
+            },
+            "why": "So the organizer knows when the game ends, whether it started, and when guest data is erased.",
+            "when": {
+              "states": [
+                "scheduled",
+                "running",
+                "ended"
+              ],
+              "note": "Any time after the game is scheduled."
+            },
+            "cannot": [
+              "Cannot change times.",
+              "Never shows guests' data.",
+              "The AI never pays and never presses a live game button."
+            ],
+            "can": [
+              "Shows the planned end, whether it started, and the erase date for guest data."
+            ]
+          }
         },
         {
           "id": "report_link_status",
@@ -3062,7 +4138,49 @@
             }
           ],
           "proves_game_owner": true,
-          "ai_key": true
+          "ai_key": true,
+          "card": {
+            "action": "report_link_status",
+            "title": "Is the report ready?",
+            "what": "Whether the end-of-game report is ready and sent. The report link itself goes to the organizer's e-mail and is never shown here.",
+            "how": {
+              "method": "GET",
+              "endpoint": "/api/ai/v1/tambola/actions/report_link_status",
+              "headers": [
+                "Authorization: Bearer <key>"
+              ],
+              "ask_first": [],
+              "example_body": {
+                "game_id": "{{game_id}}"
+              },
+              "person_step": null,
+              "then": "Read say_to_organizer, show the screen to the organizer unchanged, and follow only the numbered choices."
+            },
+            "where": {
+              "api": "/api/ai/v1/tambola/actions/report_link_status",
+              "card": "/api/ai/v1/tambola/actions/report_link_status/card",
+              "who": [
+                "organizer",
+                "host"
+              ],
+              "limited_ai_key": "yes"
+            },
+            "why": "So the organizer knows if the end-of-game report is ready and has been sent.",
+            "when": {
+              "states": [
+                "ended"
+              ],
+              "note": "After the game ended."
+            },
+            "cannot": [
+              "Never shows the report link: it goes only to the organizer's e-mail.",
+              "Cannot send the report.",
+              "The AI never pays and never presses a live game button."
+            ],
+            "can": [
+              "Says if the report is ready and sent."
+            ]
+          }
         },
         {
           "id": "erase_guest_data",
@@ -3123,7 +4241,52 @@
             }
           ],
           "proves_game_owner": true,
-          "ai_key": false
+          "ai_key": false,
+          "card": {
+            "action": "erase_guest_data",
+            "title": "Erase all guest data now",
+            "what": "Permanently deletes every guest's name, number and technical record for this game. Winner records stay. This cannot be undone. Guest data is anyway erased by the system within 24 hours after the game ends.",
+            "how": {
+              "method": "POST",
+              "endpoint": "/api/ai/v1/tambola/actions/erase_guest_data",
+              "headers": [
+                "Authorization: Bearer <key>",
+                "Idempotency-Key: <a new unique text of 8 to 64 characters; use the same one to retry>"
+              ],
+              "ask_first": [],
+              "example_body": {
+                "game_id": "{{game_id}}"
+              },
+              "person_step": "Ask the organizer in plain words. If they agree, ask them to type the sentence the answer shows. Never type it for them.",
+              "then": "Read say_to_organizer, show the screen to the organizer unchanged, and follow only the numbered choices."
+            },
+            "where": {
+              "api": "/api/ai/v1/tambola/actions/erase_guest_data",
+              "card": "/api/ai/v1/tambola/actions/erase_guest_data/card",
+              "who": [
+                "organizer"
+              ],
+              "limited_ai_key": "no"
+            },
+            "why": "So the organizer can delete guests' personal records before the system does it by itself.",
+            "when": {
+              "states": [
+                "ended",
+                "cancelled"
+              ],
+              "note": "Only after the game ended or was cancelled, and only when the organizer clearly asks. This cannot be undone."
+            },
+            "cannot": [
+              "Cannot erase a running game.",
+              "Cannot bring the data back.",
+              "Not available to the game's limited AI key.",
+              "A Host key cannot do this.",
+              "The AI never pays and never presses a live game button."
+            ],
+            "can": [
+              "Permanently deletes every guest's name, number and technical record for this game. Winner records stay."
+            ]
+          }
         },
         {
           "id": "clone_game",
@@ -3271,7 +4434,58 @@
             }
           ],
           "proves_game_owner": true,
-          "ai_key": false
+          "ai_key": false,
+          "card": {
+            "action": "clone_game",
+            "title": "Make a new draft like this game (run it again)",
+            "what": "Makes a NEW free draft with the same settings and prizes as an existing game (also an ended or cancelled one). Payment, guests, hosts and the date are never copied: give a new start time now, or the draft waits ('start pending') until you set one. The guest list is never copied by this API.",
+            "how": {
+              "method": "POST",
+              "endpoint": "/api/ai/v1/tambola/actions/clone_game",
+              "headers": [
+                "Authorization: Bearer <key>"
+              ],
+              "ask_first": [],
+              "example_body": {
+                "game_id": "{{game_id}}",
+                "start_at": "{{start_at}}"
+              },
+              "person_step": null,
+              "then": "Read say_to_organizer, show the screen to the organizer unchanged, and follow only the numbered choices."
+            },
+            "where": {
+              "api": "/api/ai/v1/tambola/actions/clone_game",
+              "card": "/api/ai/v1/tambola/actions/clone_game/card",
+              "who": [
+                "organizer"
+              ],
+              "limited_ai_key": "no"
+            },
+            "why": "So the organizer can run the same game again without typing everything once more.",
+            "when": {
+              "states": [
+                "draft",
+                "awaiting_payment",
+                "scheduled",
+                "running",
+                "ended",
+                "cancelled",
+                "did_not_start"
+              ],
+              "note": "For a game that ended or was cancelled, or to copy any game into a new draft."
+            },
+            "cannot": [
+              "Never copies the payment, guests, Hosts or the date: give a new start time.",
+              "Not available to the game's limited AI key.",
+              "A Host key cannot do this.",
+              "The AI never pays and never presses a live game button.",
+              "The new game has a NEW game id (in `game_id` of the answer). Use that id from now on, not the old one.",
+              "If `needs_start_time` is true the draft cannot be paid yet: ask for a start time and call change_settings with start_at."
+            ],
+            "can": [
+              "Makes a NEW free draft with the same settings and prizes."
+            ]
+          }
         },
         {
           "id": "retire_team_member",
@@ -3320,7 +4534,55 @@
             }
           ],
           "proves_game_owner": true,
-          "ai_key": false
+          "ai_key": false,
+          "card": {
+            "action": "retire_team_member",
+            "title": "Retire a Host or Co-host",
+            "what": "Retires one Host or Co-host so their key stops working at once (a Co-host's name and number are erased). Use the member id from team_overview. A retired Host key cannot be brought back; the organizer adds a new Host in the console.",
+            "how": {
+              "method": "POST",
+              "endpoint": "/api/ai/v1/tambola/actions/retire_team_member",
+              "headers": [
+                "Authorization: Bearer <key>",
+                "Idempotency-Key: <a new unique text of 8 to 64 characters; use the same one to retry>"
+              ],
+              "ask_first": [
+                {
+                  "field": "team_ref",
+                  "question": "Which team member should be retired? (the member id from team_overview)",
+                  "type": "string"
+                }
+              ],
+              "example_body": {
+                "team_ref": "0123456789"
+              },
+              "person_step": "Ask the organizer in plain words. If they agree, ask them to type the sentence the answer shows. Never type it for them.",
+              "then": "Read say_to_organizer, show the screen to the organizer unchanged, and follow only the numbered choices."
+            },
+            "where": {
+              "api": "/api/ai/v1/tambola/actions/retire_team_member",
+              "card": "/api/ai/v1/tambola/actions/retire_team_member/card",
+              "who": [
+                "organizer"
+              ],
+              "limited_ai_key": "no"
+            },
+            "why": "So the organizer can switch off one Host's or Co-host's key at once, for example when someone leaves.",
+            "when": {
+              "states": [],
+              "note": "Only when the organizer clearly asks. Use the member id from team_overview."
+            },
+            "cannot": [
+              "Cannot be undone: a retired key never works again.",
+              "Cannot add anyone.",
+              "Not available to the game's limited AI key.",
+              "A Host key cannot do this.",
+              "The AI never pays and never presses a live game button."
+            ],
+            "can": [
+              "Retires one Host or Co-host so their key stops working at once."
+            ]
+          }
         },
         {
           "id": "change_extra_settings",
@@ -3644,7 +4906,59 @@
             }
           ],
           "proves_game_owner": true,
-          "ai_key": true
+          "ai_key": true,
+          "card": {
+            "action": "change_extra_settings",
+            "title": "Set who can join, brand moments, brand strip, host-calling and Co-host limit",
+            "what": "Sets the other settings the game already has, before the game starts: who can join, breaks during the game, the opening and closing moment, the company name and colour on the tickets, who calls the numbers, and how many people a Co-host may list. Each list (breaks, opening, closing) REPLACES the old one. Only plain messages and lucky draws can be set here: no links, videos or logos.",
+            "how": {
+              "method": "POST",
+              "endpoint": "/api/ai/v1/tambola/actions/change_extra_settings",
+              "headers": [
+                "Authorization: Bearer <key>"
+              ],
+              "ask_first": [],
+              "example_body": {
+                "game_id": "{{game_id}}",
+                "who_can_join": "anyone",
+                "brand_name": "Acme",
+                "brand_color": "#0B3D91"
+              },
+              "person_step": "Ask the organizer in plain words. If they agree, ask them to type the sentence the answer shows (only in some cases; the answer says). Never type it for them.",
+              "then": "Read say_to_organizer, show the screen to the organizer unchanged, and follow only the numbered choices."
+            },
+            "where": {
+              "api": "/api/ai/v1/tambola/actions/change_extra_settings",
+              "card": "/api/ai/v1/tambola/actions/change_extra_settings/card",
+              "who": [
+                "organizer"
+              ],
+              "limited_ai_key": "yes"
+            },
+            "why": "So the organizer can set who may join, breaks, the opening and closing moment, and the company name and colour.",
+            "when": {
+              "states": [
+                "draft",
+                "awaiting_payment",
+                "scheduled"
+              ],
+              "note": "Before the game starts, only when the organizer asks for these extras."
+            },
+            "cannot": [
+              "No links, videos or logos.",
+              "Cannot replace console-made breaks that carry a link or a video: refuses and says so.",
+              "Host-calling mode needs the person's typed sentence.",
+              "A Host key cannot do this.",
+              "The AI never pays and never presses a live game button.",
+              "Never put a link, a video, a logo, a name or a number in any of these fields.",
+              "Read the game first (game_status): a break, opening or closing moment with a link, a video or slides that the organizer set in the console cannot be kept by this action, so it is refused rather than removed.",
+              "Host-calling mode makes the game wait for a person at a Host's browser for every number: do not suggest it unless the organizer asks for it."
+            ],
+            "can": [
+              "Sets who can join, breaks, lucky draws, opening and closing moments, brand name and colour, Co-host limit.",
+              "Each list replaces the old one."
+            ]
+          }
         },
         {
           "id": "reopen_game",
@@ -3800,7 +5114,61 @@
             }
           ],
           "proves_game_owner": true,
-          "ai_key": false
+          "ai_key": false,
+          "card": {
+            "action": "reopen_game",
+            "title": "Move a cancelled paid game to a new date (reopen)",
+            "what": "Brings a CANCELLED game back at a new start time. Only a game that was paid is possible, within 365 days of the payment. The payment stays with the game: nothing more is due and nothing is paid by the AI. Guests who had joined must join again.",
+            "how": {
+              "method": "POST",
+              "endpoint": "/api/ai/v1/tambola/actions/reopen_game",
+              "headers": [
+                "Authorization: Bearer <key>",
+                "Idempotency-Key: <a new unique text of 8 to 64 characters; use the same one to retry>"
+              ],
+              "ask_first": [
+                {
+                  "field": "start_at",
+                  "question": "On which date and at what time should the reopened game start? (include the time zone; it must be within 365 days of the payment)",
+                  "type": "string"
+                }
+              ],
+              "example_body": {
+                "game_id": "{{game_id}}",
+                "start_at": "{{start_at}}"
+              },
+              "person_step": "A person must approve on a page with their own organizer key. The AI asks, gives the person the page address and waits. The AI can never approve.",
+              "then": "Read say_to_organizer, show the screen to the organizer unchanged, and follow only the numbered choices."
+            },
+            "where": {
+              "api": "/api/ai/v1/tambola/actions/reopen_game",
+              "card": "/api/ai/v1/tambola/actions/reopen_game/card",
+              "who": [
+                "organizer"
+              ],
+              "limited_ai_key": "can only ask; a person approves"
+            },
+            "why": "So the organizer can bring a cancelled, already paid game back at a new date without paying again.",
+            "when": {
+              "states": [
+                "cancelled"
+              ],
+              "note": "Only for a CANCELLED game that was paid, within 365 days of the payment, and only when the organizer asks."
+            },
+            "cannot": [
+              "Cannot pay or charge anything.",
+              "Cannot reopen a game that was never paid: use clone_game.",
+              "Only a person can approve it, on a page, with their own organizer key. The AI cannot.",
+              "A Host key cannot do this.",
+              "The AI never pays and never presses a live game button.",
+              "Never reopen unless the organizer asked for it.",
+              "If the game was never paid, reopening is not possible: use clone_game for a new draft."
+            ],
+            "can": [
+              "Moves the paid game to a new start time.",
+              "Keeps the payment with the game: nothing more is due."
+            ]
+          }
         },
         {
           "id": "list_activity",
@@ -3864,7 +5232,45 @@
             }
           ],
           "proves_game_owner": true,
-          "ai_key": true
+          "ai_key": true,
+          "card": {
+            "action": "list_activity",
+            "title": "What did the AI do? (the gateway's own activity log)",
+            "what": "Lists the latest calls made through this gateway: time, action, game id, which kind of key, and the result. Never the key, never what was sent. Give a game id to see every call that worked on that game (also by Host keys and the safer AI key); leave it out to see this key's own calls. The log is kept in the gateway's memory only and is lost when the gateway restarts.",
+            "how": {
+              "method": "GET",
+              "endpoint": "/api/ai/v1/tambola/actions/list_activity",
+              "headers": [
+                "Authorization: Bearer <key>"
+              ],
+              "ask_first": [],
+              "example_body": {},
+              "person_step": null,
+              "then": "Read say_to_organizer, show the screen to the organizer unchanged, and follow only the numbered choices."
+            },
+            "where": {
+              "api": "/api/ai/v1/tambola/actions/list_activity",
+              "card": "/api/ai/v1/tambola/actions/list_activity/card",
+              "who": [
+                "organizer"
+              ],
+              "limited_ai_key": "yes"
+            },
+            "why": "So the organizer can see what the AI did through this gateway.",
+            "when": {
+              "states": [],
+              "note": "When the organizer asks what was done, or after a problem."
+            },
+            "cannot": [
+              "Never shows keys or what was sent.",
+              "The list is lost when the gateway restarts.",
+              "A Host key cannot do this.",
+              "The AI never pays and never presses a live game button."
+            ],
+            "can": [
+              "Lists the latest calls: time, step, game id, kind of key and result."
+            ]
+          }
         },
         {
           "id": "list_signin_keys",
@@ -3907,7 +5313,48 @@
             }
           ],
           "proves_game_owner": false,
-          "ai_key": false
+          "ai_key": false,
+          "card": {
+            "action": "list_signin_keys",
+            "title": "List the organizer's sign-in keys (ids and dates only)",
+            "what": "Shows the organizer's own sign-in keys: an id, the kind (organizer key, AI link, ...), whether it is retired, when it was made, and which one is being used right now. Never the keys themselves. Retiring or replacing a key is done by the organizer in the console.",
+            "how": {
+              "method": "GET",
+              "endpoint": "/api/ai/v1/tambola/actions/list_signin_keys",
+              "headers": [
+                "Authorization: Bearer <key>"
+              ],
+              "ask_first": [],
+              "example_body": {},
+              "person_step": null,
+              "then": "Read say_to_organizer, show the screen to the organizer unchanged, and follow only the numbered choices."
+            },
+            "where": {
+              "api": "/api/ai/v1/tambola/actions/list_signin_keys",
+              "card": "/api/ai/v1/tambola/actions/list_signin_keys/card",
+              "who": [
+                "organizer"
+              ],
+              "limited_ai_key": "no"
+            },
+            "why": "So the organizer can see which sign-in keys exist and which one is in use.",
+            "when": {
+              "states": [
+                "no_game"
+              ],
+              "note": "Only when the organizer asks about keys."
+            },
+            "cannot": [
+              "Never shows a key itself.",
+              "Cannot retire, replace or create keys.",
+              "Not available to the game's limited AI key.",
+              "A Host key cannot do this.",
+              "The AI never pays and never presses a live game button."
+            ],
+            "can": [
+              "Lists each key's id, kind, whether it is retired and when it was made."
+            ]
+          }
         },
         {
           "id": "request_fresh_ai_key",
@@ -3950,7 +5397,51 @@
             }
           ],
           "proves_game_owner": false,
-          "ai_key": false
+          "ai_key": false,
+          "card": {
+            "action": "request_fresh_ai_key",
+            "title": "Ask the game to e-mail the organizer a fresh 24-hour AI key",
+            "what": "The game e-mails the organizer a new AI work key that works for 24 hours (a safer key than the organizer key: it cannot pay, cancel, erase or manage keys and the team). The key goes to the organizer's e-mail ONLY: the AI never sees it. The organizer pastes it into the conversation themself.",
+            "how": {
+              "method": "POST",
+              "endpoint": "/api/ai/v1/tambola/actions/request_fresh_ai_key",
+              "headers": [
+                "Authorization: Bearer <key>",
+                "Idempotency-Key: <a new unique text of 8 to 64 characters; use the same one to retry>"
+              ],
+              "ask_first": [],
+              "example_body": {},
+              "person_step": "Ask the organizer in plain words. If they agree, ask them to type the sentence the answer shows. Never type it for them.",
+              "then": "Read say_to_organizer, show the screen to the organizer unchanged, and follow only the numbered choices."
+            },
+            "where": {
+              "api": "/api/ai/v1/tambola/actions/request_fresh_ai_key",
+              "card": "/api/ai/v1/tambola/actions/request_fresh_ai_key/card",
+              "who": [
+                "organizer"
+              ],
+              "limited_ai_key": "no"
+            },
+            "why": "So the organizer can get a safer 24-hour AI key by e-mail instead of giving the AI their organizer key.",
+            "when": {
+              "states": [
+                "no_game"
+              ],
+              "note": "When the organizer wants to work with an AI and has no limited AI key."
+            },
+            "cannot": [
+              "The new key is e-mailed to the organizer and never shown to the AI.",
+              "Few fresh keys can be open at once.",
+              "Not available to the game's limited AI key.",
+              "A Host key cannot do this.",
+              "The AI never pays and never presses a live game button.",
+              "Never ask the organizer to read the new key aloud in a place others can see; it goes to their e-mail only.",
+              "The new key is NOT shown by this API."
+            ],
+            "can": [
+              "Asks the game to e-mail a new AI key that works for 24 hours."
+            ]
+          }
         }
       ],
       "common_actions": [

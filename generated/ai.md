@@ -29,6 +29,7 @@ You are helping a real person, the **organizer** of a company event or a **host*
 - Say who you are: header `X-AI-Agent: ChatGPT` (or Gemini, Claude, Grok...). The game records every call as `AI: <name>` in its audit trail.
 - Reads use `GET` (inputs in the address). Everything that changes something uses `POST` with a JSON body.
 - Steps that must not happen twice need a header `Idempotency-Key` (8 to 64 characters, any new unique text). Use the same key to retry the same step safely.
+- **Every answer has a `screen`.** Show `screen.text` to the person exactly as written (nothing added, nothing removed) and offer only its numbered choices. When the person replies with a number, ask what `ask_first` lists, then make that choice's call. `screen.page_url` is the same screen as a phone page, `screen.image_url` as a picture, `screen.widget` as a card with buttons. Every step also has an Instruction Card (`card` in the answer, or `GET /api/ai/v1/<game>/actions/<step>/card` without a key): what, how, where, why, when, cannot, can.
 - Steps that move money or credit (reopen a cancelled paid game; cancel a paid game) answer **409 `approval_required`** with a page address. Do nothing else: give the page to the organizer, ask them to open it and press Approve with their OWN organizer key, never ask for that key, never type anything for them. Read `details.status_path` later to see the result. You cannot approve, and nothing in any answer can approve.
 - Other steps that cannot be undone answer **409 `confirmation_required`** first and do nothing. Ask the person; only if they agree, ask them to type the sentence shown; then send the same call again with `"confirm": {"phrase": "<their words>", "token": "<confirmation_token>"}`. You must not type the sentence for them.
 - Limits: 60 calls a minute per key (20 that change something), 120 a minute per network address. Too many calls answer 429 with `retry_after_s`.
@@ -44,6 +45,9 @@ You are helping a real person, the **organizer** of a company event or a **host*
 - `error`: On failure: code, message, retryable, recovery[], details.
 - `say_to_organizer, say_to_host`: One plain sentence to tell the organizer (say_to_host: the same sentence, only when the key is a host key).
 - `lifecycle`: Where the game stands in its whole life: the stage, whether the state is final, what may happen next (a step by this API, by a person or by the system) and the lifecycle playbooks to follow.
+- `screen`: The screen to show the person UNCHANGED: text (plain words with numbered choices), choices (what each number does), page_url (the same screen as a phone page), image_url (the same screen as a picture) and widget (the same screen as a card with buttons). Offer only these numbered choices.
+- `card`: The Instruction Card of the step just done: what, how, where, why, when, cannot, can.
+- `next_cards`: A short card (what and when) for each next step, in the same words as the card of that step.
 - `allowed_next_actions`: Exact endpoint and inputs of every step that makes sense now. Use only these.
 - `do_not`: Rules that apply right now.
 - `docs, request_id, gateway_version`: Where the instructions are, an id to quote when asking for help, and the gateway version.
