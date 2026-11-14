@@ -7,7 +7,7 @@ import bundle from "../generated/bundle.generated.mjs";
 import { createGateway } from "./engine.mjs";
 import { games } from "./games.mjs";
 import { controlsFromEnv } from "./controls.mjs";
-import { hubFromEnv } from "./hub.mjs";
+import { hubFromEnvLive } from "./hub.mjs";
 
 let gw = null;
 let currentEnv = {}; // the off-switch variables are read on every request, so a changed variable takes effect at once
@@ -18,7 +18,7 @@ export default {
     if (!/^https:\/\/[^/\s]+\/?$/.test(String(env.GAME_ORIGIN_TAMBOLA ?? ""))) return new Response("Gateway is not configured (GAME_ORIGIN_TAMBOLA must be an https address).", { status: 503 }); // a key must never travel in clear text (audit F14)
     gw ??= createGateway({
       controls: () => controlsFromEnv(currentEnv),
-      hub: hubFromEnv(env), // the Hub's off-switch: HUB_STATUS_URL (default https://veridian-api-hub.pages.dev/status.json); fails closed
+      hub: hubFromEnvLive(() => currentEnv), // read on every request; the Hub's off-switch: HUB_STATUS_URL (default https://veridian-api-hub.pages.dev/status.json); fails closed
       bundle, games, secret: env.GATEWAY_SECRET,
       origins: { tambola: env.GAME_ORIGIN_TAMBOLA },
       audit: (e) => console.log(JSON.stringify(e)), // one line per call: no keys, no inputs, no personal data

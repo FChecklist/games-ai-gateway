@@ -346,10 +346,17 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
   const notFoundPage = () => htmlPage({ status: 404, title: "Request not found", body: `<h1>Request not found</h1><div class="box bad">This approval request is not known here. It may have run out of time, or the gateway was restarted. Nothing was done. Ask the AI assistant to ask again.</div>` });
   const pageFor = (rec, message = null) => { const s = approvals.status(rec); return htmlPage({ title: "Approve a step", body: approvalPage({ words: wordsFor(rec), state: s, message: message ?? (s === "pending" ? null : STATE_NOTE[s]?.(rec) ?? null), assistant: rec.agent !== "unknown" ? rec.agent : "" }) }); };
 
+  /** The Hub's answer for a step that is waiting for a person (every approval is a change). null when allowed or when nobody wired a Hub. */
+  const hubBlocks = async (rec) => { if (!hub) return null; const d = hubDecide(await hub.get(), { product: rec.game, action: rec.action, kind: "write" }); return d.allowed ? null : d; };
+  const HUB_STOPPED = "The Hub has switched this off, so it cannot be carried out now. Nothing was done. Use your console, or press Do not approve.";
   async function approvalPageHandler(request, id) {
     const rec = approvals?.get(id);
     if (!rec) return notFoundPage();
-    if (request.method === "GET") return pageFor(rec);
+    if (request.method === "GET") {
+      // Showing the page: if the Hub has switched this off, there is no Approve button to press.
+      if (approvals.status(rec) === "pending" && await hubBlocks(rec)) return htmlPage({ title: "Approve a step", body: approvalPage({ words: wordsFor(rec), state: "blocked", message: "The Hub has switched this off, so it cannot be carried out now. Nothing will be done. Use your console. You can close this page.", assistant: rec.agent !== "unknown" ? rec.agent : "" }) });
+      return pageFor(rec);
+    }
     if (request.method !== "POST") throw new Refusal("method_not_allowed", "Use GET to look at the page and POST to answer it.", { status: 405 });
     const ip = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for") ?? "local";
     if (ipLimiter.take(await hmac(secret, "ip|" + ip), "write")) return htmlPage({ status: 429, title: "Slow down", body: `<h1>Slow down</h1><div class="box warn">Too many tries from this address. Wait a minute.</div>` });
@@ -360,6 +367,7 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
     if (decision === "decline") { rec.status = "declined"; return pageFor(rec); }
     if (decision !== "approve") return pageFor(rec, "Press Approve or Do not approve.");
     { const c = ctl(); if (c.mode !== "on" || c.disabled_actions.has(rec.action)) return pageFor(rec, "This gateway is paused or this step is switched off by its owner, so it cannot be carried out now. Nothing was done. Use your console, or press Do not approve."); }
+    if (await hubBlocks(rec)) return pageFor(rec, HUB_STOPPED);
     const bad = (why) => { rec.attempts++; if (rec.attempts >= APPROVAL_MAX_ATTEMPTS) { rec.status = "locked"; return pageFor(rec); } return pageFor(rec, why); };
     const key = (form.get("key") ?? "").trim();
     if (!/^ctk_[0-9a-f]{48}$/.test(key)) return bad("That is not an organizer key. It starts with ctk_ and is long. Check it in your console.");
@@ -375,6 +383,7 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
       const io = makeIo(ctx, ctx.action, rec.game);
       const pre = await stateOf(ctx, rec.game, rec.gameId, io);
       if (!ctx.action.enforce_states.includes(pre.state)) throw new Refusal("wrong_state", `The game is now '${pre.state}', so this step is no longer possible. Nothing was changed.`, { status: 409 });
+      if (await hubBlocks(rec)) throw new Refusal("hub_refused", HUB_STOPPED, { status: 503 }); // asked again IMMEDIATELY before the step runs (audit G1)
       const out = await games[rec.game].runners[rec.action](rec.input, io, { activity, keyId });
       const st = (await stateOf(ctx, rec.game, rec.gameId, makeIo(ctx, { calls: ["summary", "life"] }, rec.game))).state;
       outcome = { ok: true, text: games[rec.game].say(rec.action, st, { say_key: out.say_key, say_text: out.say_text }) };
