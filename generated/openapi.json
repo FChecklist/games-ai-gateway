@@ -840,6 +840,7 @@
                             },
                             "coHostLimit": {},
                             "callMode": {},
+                            "startMode": {},
                             "brandMomentsAllowed": {},
                             "breaks": {
                               "type": "array",
@@ -994,8 +995,8 @@
                       12,
                       15
                     ],
-                    "default": 9,
-                    "x-ask": "How fast should numbers be called: 6 seconds (fast), 9 (normal, recommended), 12 (relaxed) or 15 (slow)?"
+                    "default": 12,
+                    "x-ask": "How fast should numbers be called? The live site gives every new game that the system calls one speed, a new number every 12 seconds (other speeds are refused there), so 12 is the answer unless the organizer wants a game where a Host calls the numbers."
                   },
                   "tickets": {
                     "type": "integer",
@@ -1112,6 +1113,7 @@
                             },
                             "coHostLimit": {},
                             "callMode": {},
+                            "startMode": {},
                             "brandMomentsAllowed": {},
                             "breaks": {
                               "type": "array",
@@ -1304,6 +1306,7 @@
                             },
                             "coHostLimit": {},
                             "callMode": {},
+                            "startMode": {},
                             "brandMomentsAllowed": {},
                             "breaks": {
                               "type": "array",
@@ -1530,6 +1533,7 @@
                             },
                             "coHostLimit": {},
                             "callMode": {},
+                            "startMode": {},
                             "brandMomentsAllowed": {},
                             "breaks": {
                               "type": "array",
@@ -1689,8 +1693,8 @@
                       12,
                       15
                     ],
-                    "default": 9,
-                    "x-ask": "How fast should numbers be called: 6 seconds (fast), 9 (normal, recommended), 12 (relaxed) or 15 (slow)?"
+                    "default": 12,
+                    "x-ask": "How fast should numbers be called? The live site gives every new game that the system calls one speed, a new number every 12 seconds (other speeds are refused there), so 12 is the answer unless the organizer wants a game where a Host calls the numbers."
                   },
                   "tickets": {
                     "type": "integer",
@@ -1867,6 +1871,7 @@
                             },
                             "coHostLimit": {},
                             "callMode": {},
+                            "startMode": {},
                             "brandMomentsAllowed": {},
                             "breaks": {
                               "type": "array",
@@ -4555,6 +4560,7 @@
                             },
                             "coHostLimit": {},
                             "callMode": {},
+                            "startMode": {},
                             "brandMomentsAllowed": {},
                             "breaks": {
                               "type": "array",
@@ -4899,6 +4905,7 @@
                             },
                             "coHostLimit": {},
                             "callMode": {},
+                            "startMode": {},
                             "brandMomentsAllowed": {},
                             "breaks": {
                               "type": "array",
@@ -5323,6 +5330,7 @@
                             },
                             "coHostLimit": {},
                             "callMode": {},
+                            "startMode": {},
                             "brandMomentsAllowed": {},
                             "breaks": {
                               "type": "array",
