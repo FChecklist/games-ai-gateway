@@ -6,6 +6,7 @@ import { readFileSync, existsSync } from "node:fs";
 import bundle from "../generated/bundle.generated.mjs";
 import { createGateway, API } from "../src/engine.mjs";
 import { games } from "../src/games.mjs";
+import { MemoryApprovalStore } from "../src/approvals.mjs";
 import { findBun } from "../tools/generate.mjs";
 import { gameRoot } from "../games/tambola/extract.mjs";
 
@@ -36,16 +37,21 @@ export async function startHarness() {
 }
 
 /** A gateway wired to the harness. `now` lets a test move the gateway's own clock (confirmation expiry). */
-export function makeGateway(origin, { audit = () => {}, clock, limits, fetchImpl } = {}) {
+export function makeGateway(origin, { audit = () => {}, clock, limits, fetchImpl, approvals = new MemoryApprovalStore({ clock }) } = {}) {
   const b = limits ? { ...bundle, registry: { ...bundle.registry, limits: { ...bundle.registry.limits, ...limits } } } : bundle;
-  const gw = createGateway({ ...(fetchImpl ? { fetchImpl } : {}), bundle: b, games, origins: { tambola: origin }, secret: "test-secret-test-secret-test-secret", audit, clock });
+  const gw = createGateway({ ...(fetchImpl ? { fetchImpl } : {}), bundle: b, games, origins: { tambola: origin }, secret: "test-secret-test-secret-test-secret", audit, clock, approvals });
+  /** The approval page, as a person's browser would use it: GET to look, POST a form to answer. */
+  const page = async (method, path, form) => {
+    const r = await gw.handle(new Request("http://gateway.test" + path, { method, headers: form ? { "content-type": "application/x-www-form-urlencoded" } : {}, body: form ? new URLSearchParams(form).toString() : undefined }));
+    const text = await r.text(); return { status: r.status, text, headers: r.headers };
+  };
   const call = async (method, path, { key, body, headers = {}, query, agent = "TestAI" } = {}) => {
     const url = new URL("http://gateway.test" + path); for (const [k, v] of Object.entries(query ?? {})) url.searchParams.set(k, String(v));
     const r = await gw.handle(new Request(url, { method, headers: { ...(key ? { authorization: `Bearer ${key}` } : {}), "x-ai-agent": agent, ...(body !== undefined ? { "content-type": "application/json" } : {}), ...headers }, body: body === undefined ? undefined : JSON.stringify(body) }));
     const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* not json */ }
     return { status: r.status, json, text, headers: r.headers };
   };
-  return { gw, call, act: (key, id, body, o = {}) => call(body === undefined && o.get ? "GET" : "POST", `${API}/tambola/actions/${id}`, { key, body: o.get ? undefined : body ?? {}, query: o.get ? body : undefined, ...o }) };
+  return { gw, call, page, approvals, act: (key, id, body, o = {}) => call(body === undefined && o.get ? "GET" : "POST", `${API}/tambola/actions/${id}`, { key, body: o.get ? undefined : body ?? {}, query: o.get ? body : undefined, ...o }) };
 }
 
 let n = 0;

@@ -2706,7 +2706,7 @@
       "post": {
         "operationId": "tambola_cancel_game",
         "summary": "Cancel the game",
-        "description": "Cancels a game that has not started. A paid game becomes credit for the next game (no refund). This cannot be undone.\n\nRoles: organizer. Needs the person's confirmation: the first call answers 409 confirmation_required with the sentence to type.",
+        "description": "Cancels a game that has not started. A paid game becomes credit for the next game (no refund). This cannot be undone.\n\nRoles: organizer. Moves money or credit when the game was paid: the call answers 409 approval_required with a page address. Only a person can approve it on that page with their own organizer key; the AI cannot.",
         "tags": [
           "tambola"
         ],
@@ -5253,7 +5253,7 @@
       "post": {
         "operationId": "tambola_reopen_game",
         "summary": "Move a cancelled paid game to a new date (reopen)",
-        "description": "Brings a CANCELLED game back at a new start time. Only a game that was paid is possible, within 365 days of the payment. The payment stays with the game: nothing more is due and nothing is paid by the AI. Guests who had joined must join again.\n\nRoles: organizer. Needs the person's confirmation: the first call answers 409 confirmation_required with the sentence to type.",
+        "description": "Brings a CANCELLED game back at a new start time. Only a game that was paid is possible, within 365 days of the payment. The payment stays with the game: nothing more is due and nothing is paid by the AI. Guests who had joined must join again.\n\nRoles: organizer. Moves money or credit: the call answers 409 approval_required with a page address. Only a person can approve it on that page with their own organizer key; the AI cannot.",
         "tags": [
           "tambola"
         ],
@@ -6146,6 +6146,10 @@
               "idempotency_conflict",
               "confirmation_required",
               "confirmation_invalid",
+              "approval_required",
+              "approval_unavailable",
+              "approval_limit",
+              "approval_not_found",
               "wrong_state",
               "rate_limited",
               "start_time_not_allowed",

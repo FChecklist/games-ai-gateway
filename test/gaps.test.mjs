@@ -31,6 +31,15 @@ async function confirmed(key, id, input) {
   const d = first.json.error.details;
   return G.act(key, id, { ...input, confirm: { phrase: d.confirm_phrase, token: d.confirmation_token } }, { headers: h });
 }
+/** A step that moves money: the AI (askKey) can only ASK; a person (humanKey, a different key) approves on the gateway page. Returns what the AI sees at each stage. */
+async function approved(askKey, humanKey, id, input) {
+  const ask = await G.act(askKey, id, input, { headers: { "idempotency-key": idem() } });
+  assert.equal(ask.status, 409, ask.text); assert.equal(ask.json.error.code, "approval_required");
+  const d = ask.json.error.details;
+  const page = await G.page("POST", new URL(d.approval_url).pathname, { decision: "approve", key: humanKey });
+  const status = await G.call("GET", d.status_path, { key: askKey });
+  return { ask, page, status };
+}
 const draft = async (key, name = "Gap Game") => {
   const r = await G.act(key, "create_game", { name, start_at: startAtIn(3 * HOUR), max_players: 100 }, { headers: { "idempotency-key": idem() } });
   assert.equal(r.status, 200, r.text); return r.json.game_id;
@@ -117,29 +126,30 @@ test("G08 (unit): a logo the organizer set in the console is carried over to the
   assert.deepEqual(sent.find((c) => c.name === "settings").body.brand, { name: "Old", color: "#1B7F5C", logo: "data:image/png;base64,QUJD" });
 });
 
-test("G50 reopen_game: a cancelled PAID game comes back at a new date after the typed sentence; the AI never pays; an unpaid or running game, a limited key and a Host cannot", async () => {
+test("G50 reopen_game: a cancelled PAID game comes back at a new date only after a PERSON approves on the page; the AI never pays; an unpaid or running game and a Host cannot", async () => {
   await H.h("reset");
   const acct = await makeAccount(H);
   const { gameId } = await paidGame({ H, call: G.call, key: acct.orgKey, startAtIn, name: "Reopen Me" });
   const calls0 = gameCalls.length;
   const early = await G.act(acct.orgKey, "reopen_game", { game_id: gameId, start_at: startAtIn(6 * HOUR) }, { headers: { "idempotency-key": idem() } });
   assert.equal(early.status, 409); assert.equal(early.json.error.code, "wrong_state", "a game that is not cancelled cannot be reopened");
-  const c = await confirmed(acct.orgKey, "cancel_game", { game_id: gameId });
-  assert.equal(c.status, 200, c.text); assert.equal(c.json.state, "cancelled");
-  assert.ok(c.json.allowed_next_actions.some((a) => a.action === "reopen_game"), "a cancelled game offers reopen_game");
-  assert.ok(c.json.lifecycle.may_become.some((m) => m.to === "scheduled" && m.via === "reopen_game"), "the state machine allows cancelled -> scheduled by reopen_game");
-  assert.equal(c.json.lifecycle.terminal, false);
-  // not for the limited key, not for a Host
-  for (const [who, key] of [["limited AI key", acct.aiKey], ["Host", acct.hostKey]]) {
-    const r = await G.act(key, "reopen_game", { game_id: gameId, start_at: startAtIn(6 * HOUR) }, { headers: { "idempotency-key": idem() } });
-    assert.equal(r.status, 403, who); assert.equal(r.json.error.code, "role_not_allowed", who);
-  }
+  const c = await approved(acct.aiKey, acct.orgKey, "cancel_game", { game_id: gameId }); // a PAID game: the AI asks, the person approves
+  assert.equal(c.status.json.approval.status, "done", c.status.text);
+  const cs = await read(acct.orgKey, "game_status", { game_id: gameId });
+  assert.equal(cs.json.state, "cancelled");
+  assert.ok(cs.json.allowed_next_actions.some((a) => a.action === "reopen_game"), "a cancelled game offers reopen_game");
+  assert.ok(cs.json.lifecycle.may_become.some((m) => m.to === "scheduled" && m.via === "reopen_game"), "the state machine allows cancelled -> scheduled by reopen_game");
+  assert.equal(cs.json.lifecycle.terminal, false);
+  // a Host cannot even ask
+  const hr = await G.act(acct.hostKey, "reopen_game", { game_id: gameId, start_at: startAtIn(6 * HOUR) }, { headers: { "idempotency-key": idem() } });
+  assert.equal(hr.status, 403, "Host"); assert.equal(hr.json.error.code, "role_not_allowed", "Host");
   const t = startAtIn(6 * HOUR);
-  const r = await confirmed(acct.orgKey, "reopen_game", { game_id: gameId, start_at: t });
-  assert.equal(r.status, 200, r.text);
-  assert.equal(r.json.state, "scheduled"); assert.equal(r.json.result.paid, true); assert.ok(!r.json.result.cancelled);
-  assert.ok(Math.abs(r.json.result.startMs - Date.parse(t)) < 5000, "the new start time is the one given");
-  assert.match(r.json.say_to_organizer, /nothing more is due/i);
+  const r = await approved(acct.aiKey, acct.orgKey, "reopen_game", { game_id: gameId, start_at: t }); // the limited AI key may ASK; it cannot approve
+  assert.equal(r.status.json.approval.status, "done", r.status.text);
+  assert.match(r.status.json.say_to_organizer, /nothing more is due/i);
+  const rs = await read(acct.orgKey, "game_status", { game_id: gameId });
+  assert.equal(rs.json.state, "scheduled"); assert.equal(rs.json.result.paid, true); assert.ok(!rs.json.result.cancelled);
+  assert.ok(Math.abs(rs.json.result.startMs - Date.parse(t)) < 5000, "the new start time is the one given");
   const used = gameCalls.slice(calls0);
   assert.ok(used.some((u) => u === `POST /api/z/${gameId}/reopen`), "the game's own reopen route was called");
   assert.ok(!used.some((u) => /paylink|checkout|payments|credit/.test(u) && !/paylink\/[0-9a-f]+$/.test(u)), "no payment route: " + used.join());
@@ -147,8 +157,8 @@ test("G50 reopen_game: a cancelled PAID game comes back at a new date after the 
   const d = await draft(acct.orgKey, "Never Paid");
   const dc = await confirmed(acct.orgKey, "cancel_game", { game_id: d });
   assert.equal(dc.status, 200, dc.text);
-  const un = await confirmed(acct.orgKey, "reopen_game", { game_id: d, start_at: startAtIn(5 * HOUR) });
-  assert.ok(un.status >= 400 && !un.json.ok, un.text);
+  const un = await approved(acct.aiKey, acct.orgKey, "reopen_game", { game_id: d, start_at: startAtIn(5 * HOUR) });
+  assert.equal(un.status.json.approval.status, "failed", "the person approved but the game refuses an unpaid game: " + un.status.text);
   assert.equal((await read(acct.orgKey, "game_status", { game_id: d })).json.state, "cancelled", "nothing changed");
   // someone else's game
   const stranger = await makeAccount(H);
@@ -227,13 +237,14 @@ test("O04 the game's limited AI key (cta_): accepted as the organizer role with 
   const chk = await read(acct.aiKey, "check_key");
   assert.equal(chk.status, 200, chk.text); assert.equal(chk.json.role, "organizer"); assert.equal(chk.json.result.key_kind, "ai"); assert.equal(chk.json.result.limited, true);
   const ids = chk.json.allowed_next_actions.map((a) => a.action);
-  for (const never of ["create_payment_link", "share_payment_link", "cancel_game", "cancel_game_preview", "erase_guest_data", "clone_game", "retire_team_member", "reopen_game", "list_signin_keys", "request_fresh_ai_key"]) assert.ok(!ids.includes(never), `${never} is not offered to the limited key`);
+  for (const never of ["create_payment_link", "share_payment_link", "cancel_game_preview", "erase_guest_data", "clone_game", "retire_team_member", "list_signin_keys", "request_fresh_ai_key"]) assert.ok(!ids.includes(never), `${never} is not offered to the limited key`);
+  // the two steps that move money are offered for ASKING only: a person approves them (see approval.test.mjs)
   assert.ok(ids.includes("create_game") && ids.includes("list_activity") && ids.includes("team_overview"));
   const master = await read(acct.orgKey, "check_key");
   assert.equal(master.json.result.key_kind, "master"); assert.equal(master.json.result.limited, false);
   // every organizer action that the registry does not mark for the limited key is refused with a clear message, and nothing reaches the game
-  const refusedActions = reg.actions.filter((a) => a.roles.includes("organizer") && !a.ai_key);
-  assert.ok(refusedActions.length >= 10);
+  const refusedActions = reg.actions.filter((a) => a.roles.includes("organizer") && !a.ai_key && !a.human_approval); // (the two human-approval steps are tested in approval.test.mjs)
+  assert.ok(refusedActions.length >= 8);
   const gid = await draft(acct.orgKey, "Limited Key Game");
   const before = gameCalls.length;
   for (const a of refusedActions) {

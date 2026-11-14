@@ -126,6 +126,30 @@
       "todo": "Call the step again without 'confirm' to get a new one."
     },
     {
+      "code": "approval_required",
+      "status": 409,
+      "meaning": "This step moves money or credit (reopening a cancelled paid game, cancelling a paid game). Nothing was done. Only a person can approve it, on a page, with their own organizer key. You cannot approve it and there is no sentence to type for it.",
+      "todo": "Tell the organizer in plain words what you asked for. Give them details.approval_url and ask them to open it and press Approve. Never ask for their organizer key. Later read details.status_path to see the outcome, and call game_status."
+    },
+    {
+      "code": "approval_unavailable",
+      "status": 503,
+      "meaning": "This step needs a person's approval, and this gateway cannot keep an approval request right now. Nothing was done.",
+      "todo": "Do not retry. Tell the organizer to do this step in their own console."
+    },
+    {
+      "code": "approval_limit",
+      "status": 429,
+      "meaning": "Too many approval requests are open for this key.",
+      "todo": "Wait for the open ones to be answered or to expire (10 minutes). Do not ask again for the same thing."
+    },
+    {
+      "code": "approval_not_found",
+      "status": 404,
+      "meaning": "No such approval request for this key.",
+      "todo": "Ask for the step again to open a new request."
+    },
+    {
       "code": "wrong_state",
       "status": 409,
       "meaning": "The game is in a state where this step is not possible.",
@@ -2438,6 +2462,10 @@
             "phrase": "CANCEL GAME {game_id}",
             "why": "Cancelling cannot be undone."
           },
+          "human_approval": {
+            "when_paid": true,
+            "words": "Cancel this game. The money paid for it is NOT refunded: it becomes credit for a later game, and the cancel cannot be undone."
+          },
           "output": {
             "cancelled": true,
             "credit": {
@@ -3634,6 +3662,10 @@
           "confirm": {
             "phrase": "REOPEN GAME {game_id}",
             "why": "Reopening moves the money (the credit the cancel made) back onto this game."
+          },
+          "human_approval": {
+            "always": true,
+            "words": "Bring this cancelled, already paid game back at the new start time. The money already paid for it moves back onto this game. Nothing new is charged."
           },
           "output": {
             "id": true,
@@ -5119,7 +5151,7 @@
               "ask": [
                 "On which date and at what time should the reopened game start? (include the time zone; it must be within 365 days of the payment)"
               ],
-              "say": "Only if the organizer asks. Ask for the new date and time, then ask the organizer to type the sentence shown. The payment stays with the game; nothing more is due and the AI pays nothing. Guests must join again.",
+              "say": "Only if the organizer asks. Ask for the new date and time, then call the step: the answer is approval_required with a page address. Give the page to the organizer and ask them to open it and press Approve with their own organizer key (never ask for the key, never type anything for them). Then read status_path. The payment stays with the game; nothing more is due and the AI pays nothing. Guests must join again.",
               "expect": "state = scheduled and the new start time.",
               "on_error": [
                 {
@@ -5127,8 +5159,8 @@
                   "do": "Read the message: the game was never paid, or the 365 days from the payment are over. Offer clone_game for a new draft."
                 },
                 {
-                  "code": "confirmation_required",
-                  "do": "Ask the organizer to type the sentence in confirm_phrase. Then repeat with confirm and an Idempotency-Key."
+                  "code": "approval_required",
+                  "do": "Give the organizer details.approval_url and ask them to open it and press Approve with their own organizer key. Never ask for the key. Then read details.status_path and game_status."
                 }
               ],
               "do_not": []
@@ -5797,7 +5829,7 @@
               "title": "Cancel the game",
               "action": "cancel_game",
               "ask": [],
-              "say": "Cancelling cannot be undone. Ask, then ask the organizer to type the sentence shown.",
+              "say": "Cancelling cannot be undone. Ask the organizer. For a game that was never paid, ask them to type the sentence shown. For a PAID game the answer is approval_required: give the organizer the approval page and ask them to press Approve there with their own organizer key; never ask for that key, then read status_path.",
               "expect": "cancelled = true.",
               "on_error": [],
               "do_not": [
@@ -6292,7 +6324,7 @@
         },
         {
           "q": "What if I get an error?",
-          "a": "Every answer says what happened and what to do next. missing_key: Ask the organizer for their organizer key (ctk_) or AI work key (cta_), or the host for their host key (cth_), and send it as 'Authorization: Bearer <key>'. key_not_accepted: Ask for the key again from the console. Do not guess keys. unsupported_key_kind: Only the organizer key, the game's limited AI work key (cta_) and the host key work. Ask for one of them. role_not_allowed: Tell the organizer. Ask for the organizer key or ask the organizer to do the step. unknown_action: Use only the actions in allowed_next_actions. unknown_game: Open /api/ai/v1 for the list of games. not_found: Start at /ai. method_not_allowed: Use POST for actions that change something. invalid_input: Read details.problems: each says the field, what is wrong and the question to ask the person. personal_data_refused: Remove it. Tell the organizer that personal data is entered only in the console. body_too_large: Send a shorter request. idempotency_key_required: Repeat with the Idempotency-Key header (the answer suggests one). idempotency_conflict: Use a new key for a new request. confirmation_required: Ask the organizer. If they agree, ask them to type the exact sentence in details.confirm_phrase, then repeat the call with confirm.phrase and confirm.token. confirmation_invalid: Call the step again without 'confirm' to get a new one. wrong_state: Read the game with game_status and follow allowed_next_actions. rate_limited: Wait retry_after_s seconds, then continue. start_time_not_allowed: Ask for another date and time. game_id_taken: Call again without game_id. console_only_content: Do not replace the list. Tell the organizer to change that part in their console. game_not_found: Call list_games and use an id from the answer. game_refused: Tell the organizer the message and fix the input if it names a wrong value. game_refused_permission: Do not retry. Tell the organizer. game_busy: Wait a minute and try once more. game_unreachable: Try again in a minute. Nothing was changed unless the answer says so. not_supported: Tell the organizer it is not available yet. internal_error: Try again; if it repeats, tell the organizer.",
+          "a": "Every answer says what happened and what to do next. missing_key: Ask the organizer for their organizer key (ctk_) or AI work key (cta_), or the host for their host key (cth_), and send it as 'Authorization: Bearer <key>'. key_not_accepted: Ask for the key again from the console. Do not guess keys. unsupported_key_kind: Only the organizer key, the game's limited AI work key (cta_) and the host key work. Ask for one of them. role_not_allowed: Tell the organizer. Ask for the organizer key or ask the organizer to do the step. unknown_action: Use only the actions in allowed_next_actions. unknown_game: Open /api/ai/v1 for the list of games. not_found: Start at /ai. method_not_allowed: Use POST for actions that change something. invalid_input: Read details.problems: each says the field, what is wrong and the question to ask the person. personal_data_refused: Remove it. Tell the organizer that personal data is entered only in the console. body_too_large: Send a shorter request. idempotency_key_required: Repeat with the Idempotency-Key header (the answer suggests one). idempotency_conflict: Use a new key for a new request. confirmation_required: Ask the organizer. If they agree, ask them to type the exact sentence in details.confirm_phrase, then repeat the call with confirm.phrase and confirm.token. confirmation_invalid: Call the step again without 'confirm' to get a new one. approval_required: Tell the organizer in plain words what you asked for. Give them details.approval_url and ask them to open it and press Approve. Never ask for their organizer key. Later read details.status_path to see the outcome, and call game_status. approval_unavailable: Do not retry. Tell the organizer to do this step in their own console. approval_limit: Wait for the open ones to be answered or to expire (10 minutes). Do not ask again for the same thing. approval_not_found: Ask for the step again to open a new request. wrong_state: Read the game with game_status and follow allowed_next_actions. rate_limited: Wait retry_after_s seconds, then continue. start_time_not_allowed: Ask for another date and time. game_id_taken: Call again without game_id. console_only_content: Do not replace the list. Tell the organizer to change that part in their console. game_not_found: Call list_games and use an id from the answer. game_refused: Tell the organizer the message and fix the input if it names a wrong value. game_refused_permission: Do not retry. Tell the organizer. game_busy: Wait a minute and try once more. game_unreachable: Try again in a minute. Nothing was changed unless the answer says so. not_supported: Tell the organizer it is not available yet. internal_error: Try again; if it repeats, tell the organizer.",
           "from": "registry"
         }
       ],
@@ -6663,7 +6695,7 @@
                 "to": "cancelled",
                 "by": "organizer",
                 "via": "cancel_game",
-                "note": "A paid game becomes credit (no refund)."
+                "note": "A paid game becomes credit (no refund). Cancelling a PAID game needs a person's approval on a gateway page; the AI can only ask."
               },
               {
                 "to": "draft",
@@ -6772,7 +6804,7 @@
                 "to": "scheduled",
                 "by": "organizer",
                 "via": "reopen_game",
-                "note": "A paid game moves to a new date; the payment stays with it (needs the person's typed confirmation)."
+                "note": "A paid game moves to a new date; the payment stays with it (needs a person's approval on a gateway page: the AI can only ask)."
               },
               {
                 "to": "cancelled",
@@ -7153,7 +7185,7 @@
             "step": "Cancel the game",
             "status": "READY",
             "action": "cancel_game",
-            "why": "Needs the person's typed confirmation.",
+            "why": "A never-paid game needs the person's typed confirmation. A PAID game needs the person's approval on a gateway page (the AI cannot approve).",
             "routes": [
               "GET /api/z/{game_id}/summary",
               "POST /api/z/{game_id}/cancel"
@@ -7551,7 +7583,7 @@
             "step": "Reopen a cancelled paid game at a new date",
             "status": "READY",
             "action": "reopen_game",
-            "why": "Needs the person's typed confirmation. The game moves the existing credit; the AI never pays.",
+            "why": "Needs the person's approval on a gateway page: the AI can only ask and cannot approve. The game moves the existing credit; the AI never pays.",
             "decision": "D17",
             "routes": [
               "GET /api/z/{game_id}/summary",
@@ -8521,7 +8553,7 @@
           },
           "D17": {
             "kind": "done",
-            "title": "The organizer key may reopen a cancelled paid game at a new date (typed confirmation). The game moves the existing credit; the AI never pays",
+            "title": "The organizer key may reopen a cancelled paid game at a new date, only after a person approves it on a gateway page with their own organizer key (the AI can only ask; audit F02). The game moves the existing credit; the AI never pays",
             "question": "Keep it, or leave reopening to the console?"
           },
           "D18": {
@@ -8710,7 +8742,7 @@
             "stage": "ready",
             "role": "organizer",
             "q": "Can I still cancel after paying?",
-            "a": "Yes, before the start (cancel_game_preview, then cancel_game). A paid game becomes credit for the next game; there are no refunds."
+            "a": "Yes, before the start (cancel_game_preview, then cancel_game). A paid game becomes credit for the next game; there are no refunds. Cancelling a paid game needs the organizer's own approval on a page the gateway gives: the AI cannot approve it."
           },
           {
             "lifecycle": "game",
@@ -8780,7 +8812,7 @@
             "stage": "rerun",
             "role": "organizer",
             "q": "Can I bring a cancelled game back?",
-            "a": "Yes, if it was paid: reopen_game moves it to a new date within 365 days of the payment, after the organizer types the sentence shown. The payment stays with the game, nothing more is due, and the AI pays nothing. Guests must join again. A game that was never paid cannot be reopened: use clone_game."
+            "a": "Yes, if it was paid: reopen_game moves it to a new date within 365 days of the payment, after the organizer approves it on a page the gateway gives (the AI can only ask, never approve). The payment stays with the game, nothing more is due, and the AI pays nothing. Guests must join again. A game that was never paid cannot be reopened: use clone_game."
           },
           {
             "lifecycle": "game",

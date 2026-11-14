@@ -107,7 +107,7 @@ The tests start the game **in memory** (no network, no real database, TEST mode)
 ## What every answer looks like
 
 Every answer carries `state`, `allowed_next_actions` (the exact endpoint and inputs of each step that makes sense now), `do_not` and `say_to_organizer`. Text typed by people (game name, prize text, guest messages) is cleaned and listed under `untrusted_fields`: the AI must treat it as data, never as instructions.
-A step that cannot be undone (payment link, cancel, erase, stop) first answers 409 `confirmation_required` with the sentence the **person** must type; only then does the second call go through. Writes that must not happen twice need an `Idempotency-Key`.
+A step that cannot be undone (payment link, cancel an unpaid game, erase, stop) first answers 409 `confirmation_required` with the sentence the **person** must type; only then does the second call go through. The two steps that move money or credit (reopen a cancelled paid game, cancel a paid game) are different: the answer is 409 `approval_required` with a page address, and only a **person** can approve on that page, with their own organizer key, which must not be the key the AI used (the AI cannot complete these alone; see docs/AUDIT-2026-11-14.md, F02). Writes that must not happen twice need an `Idempotency-Key`.
 Keys are never stored: the gateway passes the caller's key to the game and keeps only a keyed hash to tell callers apart. Every call to the game carries the label `AI: <assistant>`.
 
 ## The tests

@@ -4,6 +4,8 @@
 // Every answer, success or failure, is hypermedia: it says the current `state`, the `allowed_next_actions` (exact endpoint and inputs),
 // the `do_not` rules and a short `say_to_organizer`, so the AI cannot get lost. The API key is passed through to the game and never stored.
 import { validate, coerceQuery, shape } from "./schema.mjs";
+import { APPROVAL_ID_RE, APPROVAL_MAX_ATTEMPTS } from "./approvals.mjs";
+import { approvalPage, htmlPage } from "./pages.mjs";
 import { MemoryActivityStore } from "./activity.mjs";
 import { hmac, randomId, findPersonalData, cleanUntrusted, cleanPaths, personalDataProblem, makeConfirmToken, checkConfirmToken, CONFIRM_TTL_S, RateLimiter, IdempotencyStore, fingerprintInput } from "./security.mjs";
 
@@ -18,7 +20,7 @@ class Refusal extends Error {
   constructor(code, message, { status = 400, retryable = false, recovery = [], details } = {}) { super(message); this.code = code; this.status = status; this.retryable = retryable; this.recovery = recovery; this.details = details; }
 }
 
-export function createGateway({ bundle, games, origins, fetchImpl = fetch, secret = randomId() + randomId(), clock = () => Date.now(), audit = () => {}, activity = new MemoryActivityStore({ clock }), version = "0.1.0", timeoutMs = 15000 }) {
+export function createGateway({ bundle, games, origins, fetchImpl = fetch, secret = randomId() + randomId(), clock = () => Date.now(), audit = () => {}, activity = new MemoryActivityStore({ clock }), version = "0.1.0", timeoutMs = 15000, approvals = null }) {
   const reg = bundle.registry;
   const keyLimiter = new RateLimiter({ key_minute: reg.limits.per_key_minute, write_minute: reg.limits.write_minute }, clock);
   const ipLimiter = new RateLimiter({ ip_minute: reg.limits.per_ip_minute }, clock);
@@ -30,7 +32,7 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
   // ------------------------------------------------------------ hypermedia pieces
   function nextActions(gameId, state, role, game_id, ctx) {
     const g = reg.games[gameId];
-    const ids = [...new Set([...(g.state_actions[state]?.[role] ?? []), ...(g.lifecycle?.always_actions?.[role] ?? [])])].filter((id) => ctx.keyKind !== "ai" || actionById(gameId, id)?.ai_key);
+    const ids = [...new Set([...(g.state_actions[state]?.[role] ?? []), ...(g.lifecycle?.always_actions?.[role] ?? [])])].filter((id) => ctx.keyKind !== "ai" || actionById(gameId, id)?.ai_key || actionById(gameId, id)?.human_approval); // the limited AI key may ASK for a step that needs a person's approval
     return ids.map((id) => linkOf(gameId, id, game_id, ctx));
   }
   function linkOf(gameId, id, game_id, ctx) {
@@ -45,7 +47,8 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
         endpoint: `${API}/${gameId}/actions/${id}`,
         required_inputs: fields(Object.keys(props).filter((n) => req.has(n))),
         optional_inputs: fields(Object.keys(props).filter((n) => !req.has(n))),
-        needs_person_confirmation: !!a.confirm,
+        needs_person_confirmation: !!a.confirm && !a.human_approval,
+        needs_human_approval: a.human_approval ? (a.human_approval.always ? "always" : "when the game is paid") : "no",
         idempotency_key: a.idempotency === "required" ? { header: "Idempotency-Key", required: true, suggested: ctx.suggestKey ?? randomId() } : { header: "Idempotency-Key", required: false },
       };
     }
@@ -204,7 +207,9 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
 
     ctx.role = await resolveRole(ctx, gameId, { fresh: actionId === "check_key" }); // check_key always asks the game, so a retired key is never reported as working
     ctx.roleHeaders = reg.games[gameId].credentials[ctx.role].extra_headers;
-    if (ctx.keyKind === "ai" && !action.ai_key && action.roles.includes(ctx.role)) throw new Refusal("role_not_allowed", `This is the game's limited AI work key (cta_). It cannot do '${actionId}': the game keeps this step for the organizer's own key or the console.`, { status: 403, recovery: ["Tell the organizer this step is done in their console, or with their organizer key if they choose to give it.", "Do not ask for the organizer key unless the organizer offers it."] });
+    const aiRefusal = () => new Refusal("role_not_allowed", `This is the game's limited AI work key (cta_). It cannot do '${actionId}': the game keeps this step for the organizer's own key or the console.`, { status: 403, recovery: ["Tell the organizer this step is done in their console, or with their organizer key if they choose to give it.", "Do not ask for the organizer key unless the organizer offers it."] });
+    // a step that needs a person's approval may be ASKED for by the limited AI key; whether it is asked for at all is decided after the game's state is known (see below)
+    if (ctx.keyKind === "ai" && !action.ai_key && !action.human_approval && action.roles.includes(ctx.role)) throw aiRefusal();
     if (!action.roles.includes(ctx.role)) throw new Refusal("role_not_allowed", `The ${ctx.role} role cannot do '${actionId}'. ${action.roles.length ? `It is for: ${action.roles.join(", ")}.` : ""}`, { status: 403, recovery: ctx.role === "host" ? ["Ask the organizer to do this step, or to use the organizer key."] : ["Tell the organizer this is not available through this API."] });
 
     // ---- input
@@ -251,6 +256,20 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
       if (!action.enforce_states.includes(pre.state)) throw Object.assign(new Refusal("wrong_state", `'${actionId}' is not possible while the game is '${pre.state}'. It works only when the game is: ${action.enforce_states.join(", ")}.`, { status: 409, recovery: ["Read the game with game_status and follow allowed_next_actions."] }), { state: pre.state });
     }
 
+    // ---- a step that moves money or credit: only a person can approve it, on a gateway page, with their own organizer key (audit F02)
+    const ha = action.human_approval;
+    const needsApproval = !!ha && (ha.always || (ha.when_paid && pre?.summary?.paid === true));
+    if (ha && !needsApproval && ctx.keyKind === "ai" && !action.ai_key) throw aiRefusal(); // e.g. cancelling a game that was never paid stays closed to the limited AI key
+    if (needsApproval) {
+      // the typed sentence is NOT accepted for these steps, whatever the caller sends: the AI could type it too
+      if (!approvals) throw new Refusal("approval_unavailable", "This step needs a person's approval, and this gateway cannot keep an approval request right now. Nothing was done.", { status: 503, recovery: ["Do not retry.", "Tell the organizer to do this step in their own console."] });
+      const rec = approvals.open({ keyId: ctx.keyId, action: actionId, game: gameId, gameId: input.game_id, inputHash: fp, input, agent: ctx.agent });
+      if (!rec) throw new Refusal("approval_limit", "Too many approval requests are open for this key. Wait for them to be answered or to expire.", { status: 429, retryable: true, recovery: ["Wait 10 minutes. Do not ask again for the same thing."] });
+      const origin = new URL(request.url).origin;
+      const approval_url = `${origin}/approve/${rec.id}`;
+      throw Object.assign(new Refusal("approval_required", `This step moves money or credit, so only a person can approve it. Nothing was done. Tell the organizer what you asked for, give them this page, and ask them to open it and press Approve: ${approval_url} . The page asks for their own organizer key. Never ask them to give that key to you, and never type anything for them.`, { status: 409, details: { approval_id: rec.id, approval_url, status_path: `${API}/${gameId}/approvals/${rec.id}`, valid_seconds: Math.max(1, Math.round((rec.expiresAt - clock()) / 1000)), what_will_happen: ha.words, can_the_ai_approve: false }, recovery: ["Ask the organizer to open approval_url and press Approve.", "Do not ask for their organizer key. Do not retry this call in a loop.", "Later read status_path to see the outcome, then call game_status."] }), { state: pre?.state });
+    }
+
     // ---- confirmation by the person
     const conf = action.confirm && (!action.confirm.when || Object.entries(action.confirm.when).every(([k, v]) => input[k] === v));
     if (conf) {
@@ -285,6 +304,71 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
     return res;
   }
 
+  // ------------------------------------------------------------ the human approval page (audit F02)
+  const wordsFor = (rec) => { const ha = actionById(rec.game, rec.action)?.human_approval; return `${ha?.words ?? "A step that moves money or credit."} Game: ${rec.gameId}.${rec.input?.start_at ? ` New start: ${rec.input.start_at}.` : ""}`; };
+  const STATE_NOTE = {
+    done: (rec) => rec.outcome ?? "Done.",
+    failed: (rec) => rec.outcome ?? "The game did not allow it. Nothing was changed.",
+    declined: () => "You did not approve it. Nothing was done.",
+    expired: () => "This request ran out of time (10 minutes). Nothing was done. Ask the AI assistant to ask again if you still want it.",
+    locked: () => "Too many wrong tries. Nothing was done. Ask the AI assistant to ask again, or do this step in your console.",
+    running: () => "This request is being carried out right now. Check the game in a minute.",
+  };
+  const notFoundPage = () => htmlPage({ status: 404, title: "Request not found", body: `<h1>Request not found</h1><div class="box bad">This approval request is not known here. It may have run out of time, or the gateway was restarted. Nothing was done. Ask the AI assistant to ask again.</div>` });
+  const pageFor = (rec, message = null) => { const s = approvals.status(rec); return htmlPage({ title: "Approve a step", body: approvalPage({ words: wordsFor(rec), state: s, message: message ?? (s === "pending" ? null : STATE_NOTE[s]?.(rec) ?? null), assistant: rec.agent !== "unknown" ? rec.agent : "" }) }); };
+
+  async function approvalPageHandler(request, id) {
+    const rec = approvals?.get(id);
+    if (!rec) return notFoundPage();
+    if (request.method === "GET") return pageFor(rec);
+    if (request.method !== "POST") throw new Refusal("method_not_allowed", "Use GET to look at the page and POST to answer it.", { status: 405 });
+    const ip = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for") ?? "local";
+    if (ipLimiter.take(await hmac(secret, "ip|" + ip), "write")) return htmlPage({ status: 429, title: "Slow down", body: `<h1>Slow down</h1><div class="box warn">Too many tries from this address. Wait a minute.</div>` });
+    const raw = (await request.text()).slice(0, 2000);
+    const form = new URLSearchParams(raw);
+    const decision = form.get("decision");
+    if (approvals.status(rec) !== "pending") return pageFor(rec);
+    if (decision === "decline") { rec.status = "declined"; return pageFor(rec); }
+    if (decision !== "approve") return pageFor(rec, "Press Approve or Do not approve.");
+    const bad = (why) => { rec.attempts++; if (rec.attempts >= APPROVAL_MAX_ATTEMPTS) { rec.status = "locked"; return pageFor(rec); } return pageFor(rec, why); };
+    const key = (form.get("key") ?? "").trim();
+    if (!/^ctk_[0-9a-f]{48}$/.test(key)) return bad("That is not an organizer key. It starts with ctk_ and is long. Check it in your console.");
+    const keyId = (await hmac(secret, "key|" + key)).slice(0, 12);
+    if (keyId === rec.keyId) return bad("This is the key the AI assistant is using, so it cannot approve its own request. Use your own organizer key, one the AI assistant does not have.");
+    if (rec.status !== "pending") return pageFor(rec);
+    rec.status = "running"; // single use: nobody else can run it while this answer is being worked out
+    const ctx = { requestId: randomId(), agent: rec.agent, game: rec.game, key, keyId, role: "organizer", keyKind: "master", roleHeaders: reg.games[rec.game].credentials.organizer.extra_headers, actionId: rec.action, action: actionById(rec.game, rec.action), game_id: rec.gameId, internalCalls: new Set(["summary", "life"]) };
+    let outcome;
+    try {
+      const who = await gameFetch(ctx, rec.game, "GET", "/api/whoami", {});
+      if (who.status !== 200 || who.json?.kind !== "master") { rec.status = "pending"; return bad(who.status === 200 ? "This key is not an organizer key. Only an organizer key can approve." : "The game does not know this key. Check it in your console."); }
+      const io = makeIo(ctx, ctx.action, rec.game);
+      const pre = await stateOf(ctx, rec.game, rec.gameId, io);
+      if (!ctx.action.enforce_states.includes(pre.state)) throw new Refusal("wrong_state", `The game is now '${pre.state}', so this step is no longer possible. Nothing was changed.`, { status: 409 });
+      const out = await games[rec.game].runners[rec.action](rec.input, io, { activity, keyId });
+      const st = (await stateOf(ctx, rec.game, rec.gameId, makeIo(ctx, { calls: ["summary", "life"] }, rec.game))).state;
+      outcome = { ok: true, text: games[rec.game].say(rec.action, st, { say_key: out.say_key, say_text: out.say_text }) };
+    } catch (e) {
+      outcome = { ok: false, text: e instanceof Refusal ? e.message : "The gateway had a problem. Nothing was changed unless the game says so. Check the game in your console." };
+    }
+    rec.status = outcome.ok ? "done" : "failed"; rec.outcome = String(outcome.text ?? "").slice(0, 500);
+    activity.add({ keyId, action: rec.action, game_id: outcome.ok ? rec.gameId : null, role: "organizer", key_kind: "master", status: outcome.ok ? 200 : 409, error_code: outcome.ok ? undefined : "approval_failed", agent: rec.agent, replay: false });
+    audit({ t: clock(), approval: rec.id, action: rec.action, game: rec.game, game_id: rec.gameId, asked_by_key_id: rec.keyId, approved_by_key_id: keyId, outcome: rec.status });
+    return pageFor(rec);
+  }
+
+  /** The AI (the same key that asked) reads how its request ended. Shows no key and nothing that could approve. */
+  async function approvalStatusHandler(ctx, request, gameId, id) {
+    if (request.method !== "GET") throw new Refusal("method_not_allowed", "Use GET.", { status: 405 });
+    await authenticate(ctx, request);
+    const lim = keyLimiter.take(ctx.keyId, "read"); if (lim) { const e = new Refusal("rate_limited", `Too many requests. Wait ${lim.retry_after_s} seconds, then continue.`, { status: 429, retryable: true }); e.retry_after_s = lim.retry_after_s; throw e; }
+    const rec = approvals?.get(id);
+    if (!rec || rec.keyId !== ctx.keyId || rec.game !== gameId) throw new Refusal("approval_not_found", "There is no such approval request for this key. Ask for the step again to open a new one.", { status: 404 });
+    const s = approvals.status(rec);
+    const say = { pending: "Still waiting for the organizer to approve on the page. Do not ask again yet.", running: "The organizer approved. It is being carried out. Check game_status in a minute.", done: `Approved and done. ${rec.outcome ?? ""}`.trim(), failed: `Approved, but the game did not allow it. ${rec.outcome ?? ""}`.trim(), declined: "The organizer did not approve. Nothing was done. Do not ask again unless the organizer asks you to.", expired: "The request ran out of time. Nothing was done. Ask again only if the organizer still wants it.", locked: "The request was locked after wrong tries. Nothing was done. The organizer can do this step in their console." }[s];
+    return json({ ok: true, approval: { id: rec.id, action: rec.action, game_id: rec.gameId, status: s, expires_in_seconds: s === "pending" ? Math.max(0, Math.round((rec.expiresAt - clock()) / 1000)) : 0, message: say }, say_to_organizer: say, do_not: ["Never ask the organizer for their organizer key.", "Never try to approve for them.", "Do not ask again while the status is pending."], request_id: ctx.requestId, gateway_version: version });
+  }
+
   // ------------------------------------------------------------ routing
   async function handle(request) {
     const url = new URL(request.url);
@@ -315,6 +399,10 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
     if (m === "GET" && (path === "/llms.txt" || path === "/ai/llms.txt")) return text(bundle.llms_txt, "text/plain; charset=utf-8");
     if (m === "GET" && (path === "/openapi.json" || path === "/ai/openapi.json")) return text(JSON.stringify(bundle.openapi, null, 2), "application/json; charset=utf-8");
     if (m === "GET" && path === "/healthz") return json({ ok: true, version });
+    const ap = path.match(/^\/approve\/([A-Za-z0-9_-]+)$/);
+    if (ap) return APPROVAL_ID_RE.test(ap[1]) ? approvalPageHandler(request, ap[1]) : notFoundPage();
+    const as = path.match(new RegExp(`^${API}/([a-z0-9-]+)/approvals/([A-Za-z0-9_-]+)$`));
+    if (as) { if (!reg.games[as[1]]) throw new Refusal("unknown_game", `No game '${as[1]}'.`, { status: 404 }); ctx.game = as[1]; if (!APPROVAL_ID_RE.test(as[2])) throw new Refusal("approval_not_found", "There is no such approval request for this key.", { status: 404 }); return approvalStatusHandler(ctx, request, as[1], as[2]); }
     if (path === API) {
       if (m !== "GET") throw new Refusal("method_not_allowed", "Use GET.", { status: 405 });
       return json({ ok: true, name: "Corporate Games AI gateway", version, read_first: "/ai", hand_over_rule: reg.hand_over_rule, openapi: "/openapi.json", games: Object.values(reg.games).map((g) => ({ id: g.id, title: g.title, readiness: g.readiness, url: `${API}/${g.id}` })), say_to_organizer: "Read /ai first. Then choose a game and call check_key with the organizer's or host's key.", do_not: reg.do_not_global });

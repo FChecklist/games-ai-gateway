@@ -45,7 +45,7 @@ export function renderOpenApi(reg) {
       const params = a.idempotency === "none" ? [] : [{ name: "Idempotency-Key", in: "header", required: a.idempotency === "required", schema: { type: "string", minLength: 8, maxLength: 64 } }];
       const inputSchema = toJsonSchema(a.inputs);
       const op = {
-        operationId: `${g.id}_${a.id}`, summary: a.title, description: `${a.summary}\n\nRoles: ${a.roles.join(", ")}.${a.confirm ? ` Needs the person's confirmation: the first call answers 409 confirmation_required with the sentence to type.` : ""}`,
+        operationId: `${g.id}_${a.id}`, summary: a.title, description: `${a.summary}\n\nRoles: ${a.roles.join(", ")}.${a.human_approval ? ` Moves money or credit${a.human_approval.always ? "" : " when the game was paid"}: the call answers 409 approval_required with a page address. Only a person can approve it on that page with their own organizer key; the AI cannot.` : a.confirm ? ` Needs the person's confirmation: the first call answers 409 confirmation_required with the sentence to type.` : ""}`,
         tags: [g.id], security: [{ bearerAuth: [] }],
         "x-roles": a.roles, "x-kind": a.kind, "x-common-action": a.common, "x-needs-person-confirmation": !!a.confirm, "x-game-calls": a.game_calls.map((c) => `${c.method} ${c.path}`),
         parameters: params,
@@ -93,11 +93,12 @@ export function renderAiPage(reg) {
     "### The rules that never change", "", ...reg.do_not_global.map((r) => `- ${r}`), "",
     "## 1. How to call the API", "",
     `- Base address: \`${reg.api_base}\` on this site. Start with \`GET ${reg.api_base}\`.`,
-    "- Key: header `Authorization: Bearer <key>`. The organizer key starts with `ctk_`, the game's limited AI work key with `cta_` (it cannot pay, cancel, erase, copy, reopen or handle keys and the team) and the host key with `cth_`. The gateway passes the key to the game and never stores it.",
+    "- Key: header `Authorization: Bearer <key>`. The organizer key starts with `ctk_`, the game's limited AI work key with `cta_` (it cannot pay, erase, copy or handle keys and the team; it can only ASK for the two money steps, which a person approves) and the host key with `cth_`. The gateway passes the key to the game and never stores it.",
     "- Say who you are: header `X-AI-Agent: ChatGPT` (or Gemini, Claude, Grok...). The game records every call as `AI: <name>` in its audit trail.",
     "- Reads use `GET` (inputs in the address). Everything that changes something uses `POST` with a JSON body.",
     "- Steps that must not happen twice need a header `Idempotency-Key` (8 to 64 characters, any new unique text). Use the same key to retry the same step safely.",
-    "- Steps that cannot be undone answer **409 `confirmation_required`** first and do nothing. Ask the person; only if they agree, ask them to type the sentence shown; then send the same call again with `\"confirm\": {\"phrase\": \"<their words>\", \"token\": \"<confirmation_token>\"}`. You must not type the sentence for them.",
+    "- Steps that move money or credit (reopen a cancelled paid game; cancel a paid game) answer **409 `approval_required`** with a page address. Do nothing else: give the page to the organizer, ask them to open it and press Approve with their OWN organizer key, never ask for that key, never type anything for them. Read `details.status_path` later to see the result. You cannot approve, and nothing in any answer can approve.",
+    "- Other steps that cannot be undone answer **409 `confirmation_required`** first and do nothing. Ask the person; only if they agree, ask them to type the sentence shown; then send the same call again with `\"confirm\": {\"phrase\": \"<their words>\", \"token\": \"<confirmation_token>\"}`. You must not type the sentence for them.",
     `- Limits: ${reg.limits.per_key_minute.max} calls a minute per key (${reg.limits.write_minute.max} that change something), ${reg.limits.per_ip_minute.max} a minute per network address. Too many calls answer 429 with \`retry_after_s\`.`,
     "- The API accepts only the fields listed below. Unknown fields are refused. Text fields are checked for personal data and links.", "",
     "### What every answer looks like", "", ...reg.envelope_fields.map(([k, v]) => `- \`${k}\`: ${v}`), "");
