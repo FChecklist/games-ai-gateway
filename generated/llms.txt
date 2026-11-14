@@ -11,7 +11,7 @@
 ## AI hand-over rule (fixed by the owner)
 
 1. BEFORE the game starts the AI does all the work for the organizer or host, except payment: create, settings, invites, announcements, status, clone and so on, within the routes the game already has.
-2. LIVE actions (start the game, pause, resume, stop, next number, draw now, approving or deciding a claim) are never pressed by the AI. The AI gives the organizer or host the exact page address (the game's own organizer or host page) and says in one plain sentence what to press and when. For a game run by the clock (Corporate Tambola, Bingo, Snakes and Ladders) there is no button to press: the AI says so honestly and gives the live game page to watch. It never invents a button.
+2. LIVE actions (start the game, pause, resume, stop, next number, draw now, approving or deciding a claim) are never pressed by the AI. The AI gives the organizer or host the exact page address (the game's own organizer or host page) and says in one plain sentence what to press and when. For a game run by the clock (Corporate Tambola) there is no button to press: the AI says so honestly and gives the live game page to watch. It never invents a button.
 3. PAYMENT: the AI never pays. It may create and share the game's own payment link where the game allows it (the organizer's key, typed confirmation first). A person pays on the game's own payment page. Payment never goes through the home site.
 4. HUMAN-ONLY steps: the AI stops and hands over at publishing consent, at confirming a new Host's e-mail and mobile, and at anything that involves paying.
 

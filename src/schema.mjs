@@ -41,9 +41,9 @@ export function validate(schema, value, path = "") {
     case "object": {
       if (!isObj(value)) { bad("must be an object", "object"); return problems; }
       const props = schema.properties ?? {};
-      for (const k of Object.keys(value)) if (!(k in props)) problems.push({ field: path ? `${path}.${k}` : k, problem: "unknown field: it is not accepted (this API takes no other data)", expected: Object.keys(props) });
-      for (const k of schema.required ?? []) if (!(k in value) || value[k] === undefined) problems.push({ field: path ? `${path}.${k}` : k, problem: "required", ...(props[k]?.ask ? { ask: props[k].ask } : {}) });
-      for (const [k, v] of Object.entries(value)) if (k in props && v !== undefined) problems.push(...validate(props[k], v, path ? `${path}.${k}` : k));
+      for (const k of Object.keys(value)) if (!Object.hasOwn(props, k)) problems.push({ field: path ? `${path}.${k}` : k, problem: "unknown field: it is not accepted (this API takes no other data)", expected: Object.keys(props) });
+      for (const k of schema.required ?? []) if (!Object.hasOwn(value, k) || value[k] === undefined) problems.push({ field: path ? `${path}.${k}` : k, problem: "required", ...(props[k]?.ask ? { ask: props[k].ask } : {}) });
+      for (const [k, v] of Object.entries(value)) if (Object.hasOwn(props, k) && v !== undefined) problems.push(...validate(props[k], v, path ? `${path}.${k}` : k));
       if (schema.atLeastOneOf && !schema.atLeastOneOf.some((k) => value[k] !== undefined)) problems.push({ field: at, problem: "give at least one of these", expected: schema.atLeastOneOf });
       break;
     }

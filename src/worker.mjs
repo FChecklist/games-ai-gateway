@@ -13,6 +13,7 @@ export default {
   async fetch(request, env) {
     if (!env.GATEWAY_SECRET || String(env.GATEWAY_SECRET).length < 32) return new Response("Gateway is not configured (GATEWAY_SECRET).", { status: 503 });
     currentEnv = env;
+    if (!/^https:\/\/[^/\s]+\/?$/.test(String(env.GAME_ORIGIN_TAMBOLA ?? ""))) return new Response("Gateway is not configured (GAME_ORIGIN_TAMBOLA must be an https address).", { status: 503 }); // a key must never travel in clear text (audit F14)
     gw ??= createGateway({
       controls: () => controlsFromEnv(currentEnv),
       bundle, games, secret: env.GATEWAY_SECRET,

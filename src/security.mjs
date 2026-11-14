@@ -15,15 +15,14 @@ export const randomId = () => crypto.randomUUID();
 const EMAIL = /[^\s@]{1,64}@[^\s@]{1,255}\.[A-Za-z]{2,}/;
 const PAN = /\b[A-Z]{5}\d{4}[A-Z]\b/;
 const LINKISH = /(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|in|org|net|io|co|app|me|ly|gl|xyz)\b)/i;
-const SECRETWORD = /\b(password|passcode|otp|cvv|api[ _-]?key|secret)\b/i;
+const SECRETWORD = /\b(password|passcode|otp|cvv|api[ _-]?key|secret[ _-]?key)\b/i;
 const KEYLIKE = /\bct[kahcp]_[0-9a-f]{20,}\b/i;
 
 /** Why this text may not be accepted, or null. Names cannot be recognised by a program: the API simply has no field for a person's name. */
 export function personalDataProblem(text, { noLinks = false } = {}) {
   if (typeof text !== "string") return null;
   if (EMAIL.test(text)) return "looks like an e-mail address";
-  const digits = text.replace(/[\s().-]/g, "");
-  if (/\+?\d{8,}/.test(digits)) return "looks like a mobile or ID number";
+  if (/(?:\+?\d[\s().-]{0,2}){10,}/.test(text)) return "looks like a mobile or ID number (10 or more digits in a row). Reword it without the number";
   if (PAN.test(text)) return "looks like an ID number";
   if (SECRETWORD.test(text)) return "mentions a password, code or secret";
   if (KEYLIKE.test(text)) return "looks like an access key";
@@ -44,7 +43,7 @@ export function findPersonalData(schema, value, path = "") {
     for (let i = 0; i < value.length; i++) { const r = findPersonalData(schema.items ?? {}, value[i], `${path}[${i}]`); if (r) return r; }
   }
   if (schema?.type === "object" && value && typeof value === "object") {
-    for (const [k, v] of Object.entries(value)) { const r = findPersonalData(schema.properties?.[k] ?? {}, v, path ? `${path}.${k}` : k); if (r) return r; }
+    for (const [k, v] of Object.entries(value)) { const r = findPersonalData(Object.hasOwn(schema.properties ?? {}, k) ? schema.properties[k] : {}, v, path ? `${path}.${k}` : k); if (r) return r; }
   }
   return null;
 }
@@ -95,7 +94,14 @@ export async function checkConfirmToken(secret, keyId, action, gameId, token, no
 
 // ------------------------------------------------------------------ rate limits (sliding window, per caller, in memory)
 export class RateLimiter {
-  constructor(limits, clock = () => Date.now()) { this.limits = limits; this.clock = clock; this.hits = new Map(); }
+  constructor(limits, clock = () => Date.now(), maxEntries = 20000) { this.limits = limits; this.clock = clock; this.hits = new Map(); this.maxEntries = maxEntries; }
+  /** Over the size limit: drop what has expired, then the callers with the FEWEST recent calls first, so a caller who is blocked is the last to be forgotten. Never clears the whole table (audit F06). */
+  #shrink(now) {
+    for (const [k, arr] of this.hits) { const w = (this.limits[k.slice(0, k.indexOf("|"))]?.windowS ?? 60) * 1000; if (!arr.length || now - arr[arr.length - 1] >= w) this.hits.delete(k); }
+    if (this.hits.size <= this.maxEntries) return;
+    const byWeight = [...this.hits.entries()].sort((a, b) => a[1].length - b[1].length);
+    for (const [k] of byWeight) { if (this.hits.size <= this.maxEntries * 0.9) break; this.hits.delete(k); }
+  }
   /** Returns null when allowed, or { retry_after_s, bucket }. */
   take(callerId, kind /* "read" | "write" */) {
     const now = this.clock();
@@ -110,7 +116,7 @@ export class RateLimiter {
       const k = `${bucket}|${callerId}`;
       const arr = (this.hits.get(k) ?? []).filter((t) => now - t < windowS * 1000); arr.push(now); this.hits.set(k, arr);
     }
-    if (this.hits.size > 20000) this.hits.clear();
+    if (this.hits.size > this.maxEntries) this.#shrink(now);
     return null;
   }
 }

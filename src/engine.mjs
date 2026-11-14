@@ -15,7 +15,7 @@ export const API = "/api/ai/v1";
 const KEY_RE = /^(ctk|cta|cth)_[0-9a-f]{48}$/; // organizer key, the game's own limited AI key, host key
 const LABEL_RE = /[^A-Za-z0-9 ._:+-]/g;
 const json = (body, status = 200, extra = {}) => new Response(JSON.stringify(body, null, 2), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", ...CORS, ...extra } });
-const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type, idempotency-key, x-ai-agent, x-ai-session", "access-control-allow-methods": "GET, POST, OPTIONS" };
+const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type, idempotency-key, x-ai-agent, x-ai-session", "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-max-age": "600" };
 const text = (body, type, extra = {}) => new Response(body, { status: 200, headers: { "content-type": type, "cache-control": "public, max-age=300", "x-content-type-options": "nosniff", ...CORS, ...extra } });
 
 class Refusal extends Error {
@@ -152,6 +152,8 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
     const must = async (name, args) => {
       const r = await call(name, args);
       if (r.status >= 200 && r.status < 300) return r;
+      // a game that belongs to someone else must look exactly like a game that does not exist (audit F08)
+      if (r.status === 403 && reg.games[gameId].routes[name].path.includes("{game_id}") && ctx.keyKind !== "host") throw mapGameError({ status: 404, json: { error: "engagement not found" } });
       throw mapGameError(r);
     };
     return { call, must, refuse, role: ctx.role, keyKind: ctx.keyKind, now: () => ctx.serverNow ?? clock(), rules: reg.games[gameId]?.game_rules?.constants ?? {} };
@@ -216,6 +218,9 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
     if (c.mode === "off") throw new Refusal("gateway_paused", PAUSE_TEXT.off, { status: 503, details: { mode: "off" }, recovery: ["Do not retry.", "Tell the organizer to use their console."] });
     if (c.mode === "read_only" && action.kind !== "read") throw new Refusal("gateway_read_only", PAUSE_TEXT.read_only, { status: 503, details: { mode: "read_only" }, recovery: ["Do not retry.", "You may still look at things (reads work)."] });
     if (c.disabled_actions.has(actionId)) throw new Refusal("action_disabled", `The step '${actionId}' has been switched off by the gateway's owner. Nothing was done. Tell the organizer to do it in their console. Do not retry.`, { status: 503, details: { action: actionId }, recovery: ["Do not retry.", "Other steps may still work."] });
+
+    const declared = Number(request.headers.get("content-length") ?? 0);
+    if (Number.isFinite(declared) && declared > reg.limits.max_body_bytes) throw new Refusal("body_too_large", `The request is too long (at most ${reg.limits.max_body_bytes} characters).`, { status: 413 }); // refused before anything is read or sent (audit F13)
 
     await authenticate(ctx, request);
     if (c.blocked_key_ids.has(ctx.keyId)) throw new Refusal("key_blocked", "This key has been blocked by the gateway's owner. Nothing was done. Tell the organizer to contact the owner of the gateway, or use the console.", { status: 403, recovery: ["Do not retry."] });
