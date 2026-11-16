@@ -4,7 +4,7 @@
 // Every answer, success or failure, is hypermedia: it says the current `state`, the `allowed_next_actions` (exact endpoint and inputs),
 // the `do_not` rules and a short `say_to_organizer`, so the AI cannot get lost. The API key is passed through to the game and never stored.
 import { validate, coerceQuery, shape } from "./schema.mjs";
-import { APPROVAL_ID_RE, APPROVAL_MAX_ATTEMPTS } from "./approvals.mjs";
+import { APPROVAL_ID_RE, APPROVAL_MAX_ATTEMPTS, ApprovalStoreError } from "./approvals.mjs";
 import { approvalPage, htmlPage } from "./pages.mjs";
 import { normalizeControls, PAUSE_TEXT } from "./controls.mjs";
 import { decideAction as hubDecide } from "./hub.mjs";
@@ -292,7 +292,7 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
     if (needsApproval) {
       // the typed sentence is NOT accepted for these steps, whatever the caller sends: the AI could type it too
       if (!approvals) throw new Refusal("approval_unavailable", "This step needs a person's approval, and this gateway cannot keep an approval request right now. Nothing was done.", { status: 503, recovery: ["Do not retry.", "Tell the organizer to do this step in their own console."] });
-      const rec = approvals.open({ keyId: ctx.keyId, action: actionId, game: gameId, gameId: input.game_id, inputHash: fp, input, agent: ctx.agent });
+      let rec; try { rec = await approvals.open({ keyId: ctx.keyId, action: actionId, game: gameId, gameId: input.game_id, inputHash: fp, input, agent: ctx.agent }); } catch { throw new Refusal("approval_unavailable", "This step needs a person's approval, and the place where approval requests are kept cannot be reached right now. Nothing was done.", { status: 503, retryable: true, recovery: ["Do not retry in a loop. Wait a minute, then ask once more.", "Or tell the organizer to do this step in their own console."] }); } // fail closed: a store that cannot be reached never lets a step through
       if (!rec) throw new Refusal("approval_limit", "Too many approval requests are open for this key. Wait for them to be answered or to expire.", { status: 429, retryable: true, recovery: ["Wait 10 minutes. Do not ask again for the same thing."] });
       const origin = new URL(request.url).origin;
       const approval_url = `${origin}/approve/${rec.id}`;
@@ -344,13 +344,18 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
     running: () => "This request is being carried out right now. Check the game in a minute.",
   };
   const notFoundPage = () => htmlPage({ status: 404, title: "Request not found", body: `<h1>Request not found</h1><div class="box bad">This approval request is not known here. It may have run out of time, or the gateway was restarted. Nothing was done. Ask the AI assistant to ask again.</div>` });
+  const busyPage = () => htmlPage({ status: 503, title: "Try again in a minute", body: `<h1>Try again in a minute</h1><div class="box warn">The place where approval requests are kept cannot be reached right now. Nothing was done. Open this page again in a minute.</div>` });
   const pageFor = (rec, message = null) => { const s = approvals.status(rec); return htmlPage({ title: "Approve a step", body: approvalPage({ words: wordsFor(rec), state: s, message: message ?? (s === "pending" ? null : STATE_NOTE[s]?.(rec) ?? null), assistant: rec.agent !== "unknown" ? rec.agent : "" }) }); };
 
   /** The Hub's answer for a step that is waiting for a person (every approval is a change). null when allowed or when nobody wired a Hub. */
   const hubBlocks = async (rec) => { if (!hub) return null; const d = hubDecide(await hub.get(), { product: rec.game, action: rec.action, kind: "write" }); return d.allowed ? null : d; };
   const HUB_STOPPED = "The Hub has switched this off, so it cannot be carried out now. Nothing was done. Use your console, or press Do not approve.";
+  // The store may be shared between gateway instances (src/shared-approvals.mjs): every call to it is awaited, and a store that cannot be reached means "nothing was done" (a 503 page), never a step run on a guess.
   async function approvalPageHandler(request, id) {
-    const rec = approvals?.get(id);
+    try { return await approvalPageRun(request, id); } catch (e) { if (e instanceof ApprovalStoreError) return busyPage(); throw e; }
+  }
+  async function approvalPageRun(request, id) {
+    let rec = await approvals?.get(id);
     if (!rec) return notFoundPage();
     if (request.method === "GET") {
       // Showing the page: if the Hub has switched this off, there is no Approve button to press.
@@ -364,22 +369,23 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
     const form = new URLSearchParams(raw);
     const decision = form.get("decision");
     if (approvals.status(rec) !== "pending") return pageFor(rec);
-    if (decision === "decline") { rec.status = "declined"; return pageFor(rec); }
+    if (decision === "decline") { return pageFor((await approvals.decline(rec.id)) ?? rec); }
     if (decision !== "approve") return pageFor(rec, "Press Approve or Do not approve.");
     { const c = ctl(); if (c.mode !== "on" || c.disabled_actions.has(rec.action)) return pageFor(rec, "This gateway is paused or this step is switched off by its owner, so it cannot be carried out now. Nothing was done. Use your console, or press Do not approve."); }
     if (await hubBlocks(rec)) return pageFor(rec, HUB_STOPPED);
-    const bad = (why) => { rec.attempts++; if (rec.attempts >= APPROVAL_MAX_ATTEMPTS) { rec.status = "locked"; return pageFor(rec); } return pageFor(rec, why); };
+    const bad = async (why) => { const r = (await approvals.wrongTry(rec.id, APPROVAL_MAX_ATTEMPTS)) ?? rec; if (r.status === "locked") return pageFor(r); return pageFor(r, why); }; // one atomic step in the store: the count and the lock cannot be raced past
     const key = (form.get("key") ?? "").trim();
-    if (!/^ctk_[0-9a-f]{48}$/.test(key)) return bad("That is not an organizer key. It starts with ctk_ and is long. Check it in your console.");
+    if (!/^ctk_[0-9a-f]{48}$/.test(key)) return await bad("That is not an organizer key. It starts with ctk_ and is long. Check it in your console.");
     const keyId = (await hmac(secret, "key|" + key)).slice(0, 12);
-    if (keyId === rec.keyId) return bad("This is the key the AI assistant is using, so it cannot approve its own request. Use your own organizer key, one the AI assistant does not have.");
-    if (rec.status !== "pending") return pageFor(rec);
-    rec.status = "running"; // single use: nobody else can run it while this answer is being worked out
+    if (keyId === rec.keyId) return await bad("This is the key the AI assistant is using, so it cannot approve its own request. Use your own organizer key, one the AI assistant does not have.");
+    { const claimed = await approvals.claim(rec.id); // single use, decided inside the store in ONE step (pending to running, only if not expired): two people or two gateway instances pressing at the same moment cannot both run the step
+      if (!claimed) return pageFor((await approvals.get(rec.id)) ?? rec);
+      rec = claimed; }
     const ctx = { requestId: randomId(), agent: rec.agent, game: rec.game, key, keyId, role: "organizer", keyKind: "master", roleHeaders: reg.games[rec.game].credentials.organizer.extra_headers, actionId: rec.action, action: actionById(rec.game, rec.action), game_id: rec.gameId, internalCalls: new Set(["summary", "life"]) };
     let outcome;
     try {
       const who = await gameFetch(ctx, rec.game, "GET", "/api/whoami", {});
-      if (who.status !== 200 || who.json?.kind !== "master") { rec.status = "pending"; return bad(who.status === 200 ? "This key is not an organizer key. Only an organizer key can approve." : "The game does not know this key. Check it in your console."); }
+      if (who.status !== 200 || who.json?.kind !== "master") { await approvals.release(rec.id); return await bad(who.status === 200 ? "This key is not an organizer key. Only an organizer key can approve." : "The game does not know this key. Check it in your console."); }
       const io = makeIo(ctx, ctx.action, rec.game);
       const pre = await stateOf(ctx, rec.game, rec.gameId, io);
       if (!ctx.action.enforce_states.includes(pre.state)) throw new Refusal("wrong_state", `The game is now '${pre.state}', so this step is no longer possible. Nothing was changed.`, { status: 409 });
@@ -390,7 +396,9 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
     } catch (e) {
       outcome = { ok: false, text: e instanceof Refusal ? e.message : "The gateway had a problem. Nothing was changed unless the game says so. Check the game in your console." };
     }
-    rec.status = outcome.ok ? "done" : "failed"; rec.outcome = String(outcome.text ?? "").slice(0, 500);
+    { const text = String(outcome.text ?? "").slice(0, 500);
+      try { rec = (await approvals.finish(rec.id, outcome.ok, text)) ?? rec; } catch (e) { if (!(e instanceof ApprovalStoreError)) throw e; rec = { ...rec, status: outcome.ok ? "done" : "failed", outcome: text }; audit({ t: clock(), approval: rec.id, store_error: "finish" }); } // the step already ran: the person still sees what happened even if the record could not be updated
+    }
     activity.add({ keyId, action: rec.action, game_id: outcome.ok ? rec.gameId : null, role: "organizer", key_kind: "master", status: outcome.ok ? 200 : 409, error_code: outcome.ok ? undefined : "approval_failed", agent: rec.agent, replay: false });
     audit({ t: clock(), approval: rec.id, action: rec.action, game: rec.game, game_id: rec.gameId, asked_by_key_id: rec.keyId, approved_by_key_id: keyId, outcome: rec.status });
     return pageFor(rec);
@@ -401,7 +409,7 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
     if (request.method !== "GET") throw new Refusal("method_not_allowed", "Use GET.", { status: 405 });
     await authenticate(ctx, request);
     const lim = keyLimiter.take(ctx.keyId, "read"); if (lim) { const e = new Refusal("rate_limited", `Too many requests. Wait ${lim.retry_after_s} seconds, then continue.`, { status: 429, retryable: true }); e.retry_after_s = lim.retry_after_s; throw e; }
-    const rec = approvals?.get(id);
+    let rec; try { rec = await approvals?.get(id); } catch (e) { if (e instanceof ApprovalStoreError) throw new Refusal("approval_unavailable", "The place where approval requests are kept cannot be reached right now. Nothing was done. Ask again in a minute.", { status: 503, retryable: true }); throw e; }
     if (!rec || rec.keyId !== ctx.keyId || rec.game !== gameId) throw new Refusal("approval_not_found", "There is no such approval request for this key. Ask for the step again to open a new one.", { status: 404 });
     const s = approvals.status(rec);
     const say = { pending: "Still waiting for the organizer to approve on the page. Do not ask again yet.", running: "The organizer approved. It is being carried out. Check game_status in a minute.", done: `Approved and done. ${rec.outcome ?? ""}`.trim(), failed: `Approved, but the game did not allow it. ${rec.outcome ?? ""}`.trim(), declined: "The organizer did not approve. Nothing was done. Do not ask again unless the organizer asks you to.", expired: "The request ran out of time. Nothing was done. Ask again only if the organizer still wants it.", locked: "The request was locked after wrong tries. Nothing was done. The organizer can do this step in their console." }[s];
