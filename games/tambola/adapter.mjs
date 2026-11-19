@@ -226,7 +226,7 @@ const adapter = {
       inputs: { properties: { game_id: GAME_ID }, required: ["game_id"] }, example: { game_id: "{{game_id}}" },
       confirm: { phrase: "CREATE PAYMENT LINK {game_id}", why: "A new payment link cancels the earlier one. Ask the organizer to confirm." },
       output: { payment_link_url: true, expires_in_days: true, price_inr: true, pack_people: true },
-      idempotency: "required", enforce_states: ["draft", "awaiting_payment"], ai_forbidden_exception: "Owner decision: the organizer's AI may create and share the payment link (never pay).",
+      idempotency: "required", enforce_states: ["draft", "awaiting_payment"], ai_forbidden_exception: "Owner decision D2: making the payment link is a step of the organizer's own key (accepted from an AI only when the owner sets ACCEPT_ORGANIZER_KEY=1) and of the limited key once the game allows it; by default it is a console step. The AI never pays.",
     },
     {
       id: "share_payment_link", title: "Prepare a message that shares the payment link", common: "share_payment_link", kind: "read", roles: ["organizer"],

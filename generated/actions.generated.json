@@ -2733,7 +2733,7 @@
             "draft",
             "awaiting_payment"
           ],
-          "ai_forbidden_exception": "Owner decision: the organizer's AI may create and share the payment link (never pay).",
+          "ai_forbidden_exception": "Owner decision D2: making the payment link is a step of the organizer's own key (accepted from an AI only when the owner sets ACCEPT_ORGANIZER_KEY=1) and of the limited key once the game allows it; by default it is a console step. The AI never pays.",
           "do_not": [],
           "game_calls": [
             {
