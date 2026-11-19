@@ -1040,7 +1040,7 @@
             "file": "worker",
             "start": "action === \"prizes\" && req.method === \"GET\""
           },
-          "fingerprint": "8522cf28c9e2d364",
+          "fingerprint": "41533f6429bd863f",
           "lines": 1,
           "auth": [
             "can(team: organizer, AI key, console Host)",
@@ -1159,7 +1159,7 @@
             "file": "worker",
             "start": "action === \"reportlink\" && req.method === \"GET\""
           },
-          "fingerprint": "d0375001769d3a00",
+          "fingerprint": "fd3d35cba0a724e3",
           "lines": 9,
           "auth": [
             "can(team: organizer, AI key, console Host)",
@@ -5882,6 +5882,7 @@
             "/^/api/z/([A-Za-z0-9_-]{4,40})/(join|logo|rehearsals|rehearsal|rehearsalclose|gamelog|changes|claims|bogey|settle|results|info|participants|erase|discard|reuse|roster|settings|publish|summary|announce|unbind|seats|names|mark|won|over|invites|life|vote|confirm|prizes|prizegiven|myprizes|reportlink|person|forget|cohost|cancel-preview|cancel|reopen|clone|leave|datareq|checkin|checkins|presence|who|override)$/": "engagement actions (classified one by one below)",
             "/^/api/z/([A-Za-z0-9_-]{4,40})/(people|waiting|me)((?:/[A-Za-z0-9_-]+){0,2})$/": "engagement actions (classified one by one below)",
             "/^/api/z/([A-Za-z0-9_-]{4,40})/paylink$/": "used",
+            "/^/api/z/([A-Za-z0-9_-]{4,40})/publish$/": "publishing a game: seen at the game's c.be7e4da only as the one route a Help Desk approval key may call (a person's one-tap approval page); publishing and paying stay with a person, the AI offers a payment link instead",
             "/^/api/z/suggestions/(\\d+)/(vote|status)$/": "suggestion board: later"
           },
           "engagement_actions": {

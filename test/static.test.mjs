@@ -55,3 +55,13 @@ test("the game's source text still has every block the committed fingerprints we
   assert.deepEqual(now.host_actions, g.game_rules.host_actions);
   assert.equal(extractRouteInventory(S).exact.length, Object.keys(g.game_rules.inventory.exact).length);
 });
+
+test("retarget to the live game (D9): generated/SOURCE.json names the live commit, and publishing is a route the AI is never offered", () => {
+  const src = JSON.parse(readGenerated("SOURCE.json"));
+  assert.match(src.commit, /^[0-9a-f]{7,12}$/);
+  assert.equal(src.uncommitted_changes, false, "generated from a clean checkout of one commit");
+  // the game's Help Desk approval key may call POST /api/z/{id}/publish; the AI must never be given a function that reaches it
+  assert.ok(g.game_rules.inventory.patterns["/^/api/z/([A-Za-z0-9_-]{4,40})/publish$/"], "the publish route pattern is classified, not left out");
+  for (const a of g.actions) assert.ok(!/\/publish\b/.test(JSON.stringify(a.route ?? a.endpoint ?? a.path ?? "")), `action ${a.id} reaches /publish`);
+  assert.ok(!g.actions.some((a) => a.id === "publish_game"), "no publish function is offered");
+});
