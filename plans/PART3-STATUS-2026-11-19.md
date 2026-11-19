@@ -79,7 +79,7 @@ Output: `api-spend/outputs/2026-11-191758-audit-gateway-be7e4da-r1.md` (marketin
 
 ## 6. Gateway audit, round 2 (same setup, approval tests now supplied; USD 0.18): NOT a PASS
 
-Output: `api-spend/outputs/2026-11-191812-audit-gateway-be7e4da-r2.md` (marketing-ledger; the file name carries the time of the run). The model again gave no VERDICT line, so a PASS cannot be claimed; by its own severity rule it has two Medium findings. Both are known and were already written down by the 14 Nov audit (`docs/AUDIT-2026-11-14.md`, F02 residual and D7); neither came from the retarget:
+Output: `api-spend/outputs/2026-11-191800-audit-gateway-be7e4da-r2.md` (marketing-ledger). The model again gave no VERDICT line, so a PASS cannot be claimed; by its own severity rule it has two Medium findings. Both are known and were already written down by the 14 Nov audit (`docs/AUDIT-2026-11-14.md`, F02 residual and D7); neither came from the retarget:
 
 | Finding | Checked | Needs |
 |---|---|---|
