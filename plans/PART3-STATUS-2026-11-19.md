@@ -76,3 +76,15 @@ Output: `api-spend/outputs/2026-11-191758-audit-gateway-be7e4da-r1.md` (marketin
 | 2 Approval store is memory-only (M) | Known and documented; the Worker passes no store, so the two money steps fail closed (`approval_unavailable`, tested) | Go-live item (shared store must be deployed), not a defect |
 | 6 Deploy note still said `c6897f2` in three places (M) | **Real** (documentation) | Fixed: historical sections marked, current commit named |
 | 3, 4, 5, 7 (L) | True, low | Open |
+
+## 6. Gateway audit, round 2 (same setup, approval tests now supplied; USD 0.18): NOT a PASS
+
+Output: `api-spend/outputs/2026-11-191812-audit-gateway-be7e4da-r2.md` (marketing-ledger; the file name carries the time of the run). The model again gave no VERDICT line, so a PASS cannot be claimed; by its own severity rule it has two Medium findings. Both are known and were already written down by the 14 Nov audit (`docs/AUDIT-2026-11-14.md`, F02 residual and D7); neither came from the retarget:
+
+| Finding | Checked | Needs |
+|---|---|---|
+| 7 The typed sentence (`confirm` token) is completable by the AI alone for erase guest data, make payment link, retire team member, fresh AI key, host-calling (M) | True: the owner's order moved only the two money steps (cancel a paid game, reopen) to the person's approval page; the audit said the others "can be moved to the same approval page with one line each" if the owner wants | **Owner decision**, then one adapter line per step and test changes |
+| 1 Approval safety depends on the person using a key the AI does not hold (M) | True and inherent: if the organizer gives the AI the organizer key (`ctk_`), the AI holds the key a person would approve with. The safe way is to give the AI only the game's limited AI key (`cta_`). This is D7 (F03) | **Owner decision** (accept only `cta_` keys in the gateway) |
+| 4, 5, 8, 9, 15, 16 (L) | True, low (lock-out needs the 128-bit approval id; IP header trust is only a risk off Cloudflare; CORS `*` with bearer keys; the personal-data check may refuse digit-heavy text; the model could not see the test run) | none now |
+
+Round 1 and round 2 together: no High finding; two Medium findings that are open owner decisions, not defects introduced by the retarget. I stopped after two rounds because a third would return the same two items until the owner decides.
