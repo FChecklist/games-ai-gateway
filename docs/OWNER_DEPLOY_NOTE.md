@@ -14,12 +14,12 @@ Read on 2026-11-13 by a plain public GET of each site's `/version.json` (read on
 **Update 2026-11-19 (D9, second retarget).** The same public GET of `https://corporate-tambola.pages.dev/version.json` now answers commit **`be7e4da0e124`** (dirty: false, built 2026-11-16 17:28 UTC), the V2 stack, not `c6897f2`. The gateway was regenerated against `be7e4da` (checked out in a scratch clone, nothing in the game folders touched). The drift guard failed with one item (the route pattern `/api/z/{id}/publish`, which the game uses only for the Help Desk approval key's one-tap publish; classified as NOT offered: publishing and paying stay with a person) and two route fingerprints changed (`prizes`, `reportlink`: the game now also treats a co-host work link as outside, so the AI sees ticket numbers only and no report URL; the same limits the gateway already described). Regenerated, drift clean, all gateway tests pass against `be7e4da`. A real-model probe against the local game copy is in `plans/PART3-STATUS-2026-11-19.md`. The owner still confirms which commit is live when the gateway goes live.
 
 Notes:
-- **The gateway has now been regenerated against the live commit `c6897f2`** (section 1b). The old local game checkout `C:\ct\tambola` is still at `2968f4c`; the check used a separate clone, so nothing in the game repo was touched. This is the owner's decision D9: the owner should confirm that `c6897f2` is the commit that is live when the gateway goes live; if the game is deployed again first, the check is run again.
+- **(Historical, 2026-11-13; superseded by the update above: the live commit is now `be7e4da`.)** The gateway had been regenerated against the then-live commit `c6897f2` (section 1b). The old local game checkout `C:\ct\tambola` is still at `2968f4c`; the check used a separate clone, so nothing in the game repo was touched. This is the owner's decision D9: the owner should confirm that `c6897f2` is the commit that is live when the gateway goes live; if the game is deployed again first, the check is run again.
 - `https://corporatetambola.com/version.json` answers with a redirect to the home site, so it is **not** the game's address. The game's address was taken from the game's own `docs/DEPLOYS.md` (project `corporate-tambola`); the owner should confirm it is the right one for the `GAME_ORIGIN_TAMBOLA` setting (`HOSTING_PLAN.md` section 3 says "to be confirmed").
 - The game answers `GET /api/mode` with **LIVE** (real payments). So the zero-live-games check below is not a formality.
 - Other game sites (Bingo, Lucky Draw, Snakes and Ladders, Tic Tac Toe) have no gateway adapter yet, so there is nothing to re-check for them.
 
-## 1b. Result of the re-check against c6897f29061c (done 2026-11-13, local only)
+## 1b. (Historical) Result of the re-check against c6897f29061c (done 2026-11-13, local only; the live commit is now be7e4da, see the update above)
 
 - The drift guard **failed first, as designed**: the live game has routes the gateway had never seen. Sixteen items (fifteen routes and one wording conflict). The routes: `/api/host/become-organizer`, `/api/pass`, the public randomness beacon, and these game actions: logo, rehearsals, rehearsal, rehearsalclose, gamelog, changes, discard, checkin, checkins, presence, who, override.
 - **None was given to the AI.** Each is listed as "not offered" with its reason in the adapter. The two that matter most: `override` (a person changes who receives a prize: a live decision, so the AI hand-over rule keeps it human) and the rehearsal start and close (live-like, human). `discard` (delete a draft) is not offered; the AI can still cancel a game after a typed confirmation.
@@ -54,7 +54,7 @@ Before any later deploy, run `wrangler deployments list` and write the id of the
 
 Nothing happens on a general "yes". Each item needs the owner's words in chat:
 
-1. **The live Corporate Tambola commit and address**: "the live game is `c6897f2` at `corporate-tambola.pages.dev`" (or the correct ones). This unlocks section 2.
+1. **The live Corporate Tambola commit and address**: "the live game is `be7e4da` (read 2026-11-19; it was `c6897f2` on 2026-11-13) at `corporate-tambola.pages.dev`" (or the correct ones). This unlocks section 2.
 2. **Go for the staging deploy** to `workers.dev` (free).
 3. **Go for the real deploy** on `home.corporatetambola.com`, saying that **zero live games are running** at that moment (the game is in LIVE mode, so real money is involved), and that the rollback in section 3 is understood.
 4. **Whether home's own `/llms.txt` gets one added line** (D5). Without a yes, home is not touched.
@@ -68,6 +68,6 @@ Nothing happens on a general "yes". Each item needs the owner's words in chat:
 ## 6. What is not verified
 
 - Nothing has been run against a live site: only the two `/version.json` files and `/api/mode` were read.
-- The gateway was compared with the live commit `c6897f2` only through the game's own source and a local copy of its code (tests and the drift guard). Settings that live outside the code, such as the live site's environment variables (`ONLY_12S`), were read from the game's `wrangler.toml`, not from the running site.
+- The gateway was compared with the live commit (`be7e4da` since 2026-11-19; `c6897f2` before) only through the game's own source and a local copy of its code (tests and the drift guard). Settings that live outside the code, such as the live site's environment variables (`ONLY_12S`), were read from the game's `wrangler.toml`, not from the running site.
 - Whether a Worker route wins over a Pages custom domain on the same hostname has to be proven on a staging hostname (`HOSTING_PLAN.md`).
 - The gateway's rate limits, idempotency store and activity log live in one Worker instance's memory; there is no durable store yet.

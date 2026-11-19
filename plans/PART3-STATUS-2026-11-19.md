@@ -65,3 +65,14 @@ What this does and does not show: two samples of one small task set, on a local 
 5. **Moving products:** Moneypenny and Monopoly changed again while this was done; the manifests name the commits read (Monopoly c505465); `contract:check` must be green in each product's CI.
 6. **Another independent audit** of the fixes (the audit above saw 10 files only, not the cards, mocks or tests), and a probe against the deployed gateway once it exists.
 7. **Marketing-ledger:** `api-spend/ledger.jsonl` had a merge-conflict marker left by another session; I kept all rows and removed only the markers. It should be committed by whoever owns that folder.
+
+## 5. Gateway audit, round 1 (api-runner local, sonnet-5-5-medium, USD 0.16; no PASS/FAIL line was given)
+
+Output: `api-spend/outputs/2026-11-191758-audit-gateway-be7e4da-r1.md` (marketing-ledger). Checked against the code and tests:
+
+| Finding | Checked | Action |
+|---|---|---|
+| 1 Approver key not tied to the game's account (M) | The approval page runs the step with the approver's own key, so the game refuses a stranger; the existing test "a stranger's key cannot approve someone else's game" proves it (the model was not shown that test). A stranger who knew the 128-bit request id could only make the request fail (an AI asks again), never approve it. | Low, no code change; test file supplied to the next round |
+| 2 Approval store is memory-only (M) | Known and documented; the Worker passes no store, so the two money steps fail closed (`approval_unavailable`, tested) | Go-live item (shared store must be deployed), not a defect |
+| 6 Deploy note still said `c6897f2` in three places (M) | **Real** (documentation) | Fixed: historical sections marked, current commit named |
+| 3, 4, 5, 7 (L) | True, low | Open |
