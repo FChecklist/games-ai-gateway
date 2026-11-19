@@ -133,3 +133,19 @@ A PASS would need decision 1 or 2 from the owner (or an owner statement that the
 - **Residual risks the owner has now accepted (decision D7, 2026-11-20):** (a) with `ACCEPT_ORGANIZER_KEY=1` the old risk returns; (b) a person who pastes their `ctk_` into an AI's chat has still given that AI the key, whatever the gateway does (the gateway cannot see a paste; the text tells the organizer not to); (c) the approval page cannot tell that the approver is really a person and not another program holding a second `ctk_`.
 - **Test counts:** the full gateway suite passes (see the commit message); drift is clean against `be7e4da`.
 - **Audit:** see section 10.
+
+## 10. Audit rounds after Q1 and Q2, and residual risks accepted in writing
+
+| Round | Commit | Run (api-runner local, sonnet-5-5-medium) | Result |
+|---|---|---|---|
+| r4 | 5ba9962 | USD 0.16 | no High; Mediums: status file stale (fixed, section 9), the organizer key is also the approver credential (accepted, R1), production store (go-live, R3); L: dead typed-sentence text still advertised for approval steps (fixed) |
+| r5 | 2f6a270 | USD 0.19 | no High; Mediums: approver need only be another `ctk_` (R1), lock-out by id holder (R2), production store (R3), "no audit yet" (process, this table). L: a short game outage burned an approval (fixed), a stranger's key burned an approval (fixed), AI text still said clone and payment link (fixed) |
+
+The auditor never printed a VERDICT line in any round, so each round is judged against the PASS criterion of section 8: no Blocker, no High, no Medium for which a fix exists and is allowed by the owner's decisions; any other Medium is a written, dated owner decision.
+
+**Residual risks accepted by the owner's decisions (2026-11-20; decide and report rule):**
+- **R1. The approver is "another organizer key", not provably "a person".** The page checks that the key is an organizer key (`ctk_`), is not the asker's key, and that the game shows the game to it (a stranger's key is refused and counted). Nothing can prove a human pressed the button; someone who holds a second `ctk_` of the same organizer could. This is the same residual the owner accepted for D7. Fix that would need the game: an approval signed by the organizer in the console (game change, not offered).
+- **R2. An approval request can be locked (5 wrong tries) by anyone who knows its 128-bit id.** The id is only in the AI's answer and the link the person opens. The cost is one new request. Accepted.
+- **R3. The shared approval store is not deployed.** On the Worker the five approval steps answer `approval_unavailable` (fail closed) until it is. This is a go-live task, not a defect, and is listed in "Still needed".
+- **R4. CORS is open and keys travel in headers.** No cookies, so no cross-site request can use a key it does not already hold. Accepted.
+- **R5. With `ACCEPT_ORGANIZER_KEY=1` the old risk returns.** Off by default; an owner-only setting.
