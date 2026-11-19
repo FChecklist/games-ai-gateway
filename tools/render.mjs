@@ -47,7 +47,7 @@ export function renderOpenApi(reg) {
       const op = {
         operationId: `${g.id}_${a.id}`, summary: a.title, description: `${a.summary}\n\nRoles: ${a.roles.join(", ")}.${a.human_approval ? ` Moves money or credit${a.human_approval.always ? "" : " when the game was paid"}: the call answers 409 approval_required with a page address. Only a person can approve it on that page with their own organizer key; the AI cannot.` : a.confirm ? ` Needs the person's confirmation: the first call answers 409 confirmation_required with the sentence to type.` : ""}`,
         tags: [g.id], security: [{ bearerAuth: [] }],
-        "x-roles": a.roles, "x-kind": a.kind, "x-common-action": a.common, "x-needs-person-confirmation": !!a.confirm, "x-game-calls": a.game_calls.map((c) => `${c.method} ${c.path}`),
+        "x-roles": a.roles, "x-kind": a.kind, "x-common-action": a.common, "x-needs-person-confirmation": !!a.confirm && !a.human_approval, "x-needs-person-approval": !!a.human_approval, "x-game-calls": a.game_calls.map((c) => `${c.method} ${c.path}`),
         parameters: params,
         responses: { 200: { description: "Envelope with state, result, allowed_next_actions, do_not, say_to_organizer", content: { "application/json": { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { type: "object", properties: { result: shapeToSchema(a.output) } }] } } } }, "4XX": { description: "Error envelope (same hypermedia fields)", content: { "application/json": { schema: { $ref: "#/components/schemas/Envelope" } } } } },
       };
@@ -124,7 +124,7 @@ export function renderAiPage(reg) {
       P(`#### \`${a.id}\`: ${a.title}`, "", `${a.summary}`, "",
         `- Who: ${a.roles.join(", ")}. ${a.kind === "read" ? "Reads only (GET or POST)." : "Changes something (POST)."} Address: \`${reg.api_base}/${g.id}/actions/${a.id}\``,
         `- Shared action name: \`${a.common}\`. Game calls used: ${a.game_calls.map((c) => `\`${c.method} ${c.path}\``).join(", ")}.`,
-        ...(a.confirm ? [`- **Needs the person's confirmation** (${a.confirm.why}). Sentence: \`${a.confirm.phrase}\`${a.confirm.when ? ` (only for ${JSON.stringify(a.confirm.when)})` : ""}.`] : []),
+        ...(a.confirm && !a.human_approval ? [`- **Needs the person's confirmation** (${a.confirm.why}). Sentence: \`${a.confirm.phrase}\`${a.confirm.when ? ` (only for ${JSON.stringify(a.confirm.when)})` : ""}.`] : []),
         ...(a.idempotency !== "none" ? [`- Idempotency-Key header: ${a.idempotency}.`] : []),
         ...(a.enforce_states ? [`- Works only while the game is: ${a.enforce_states.join(", ")}.`] : []),
         "- Inputs:", fieldList(a), "");
@@ -151,6 +151,6 @@ export function renderLlmsTxt(reg) {
     `## ${reg.hand_over_rule.name} (fixed by the owner)`, "", ...reg.hand_over_rule.points.map((p, i) => `${i + 1}. ${p}`), "",
     "## Rules in one breath", "", ...reg.do_not_global.map((r) => `- ${r}`), "", "## Games", ""];
   for (const g of Object.values(reg.games)) L.push(`- ${g.title} (${g.readiness}): ${reg.api_base}/${g.id}; ${g.actions.length} actions; roles: organizer, host`);
-  L.push("", "## How a call works", "", "- Header `Authorization: Bearer <AI work key cta_ or host key cth_>` and `X-AI-Agent: <your name>`.", "- Every answer lists `allowed_next_actions`: follow them.", "- Irreversible steps need the person's typed confirmation.");
+  L.push("", "## How a call works", "", "- Header `Authorization: Bearer <AI work key cta_ or host key cth_>` and `X-AI-Agent: <your name>`.", "- Every answer lists `allowed_next_actions`: follow them.", "- Steps that cannot be undone need a person: erase, retire and a fresh AI key are approved by the person on a gateway page (you only ask); the others need the person's typed confirmation.");
   return L.join("\n") + "\n";
 }

@@ -3,11 +3,11 @@
   "info": {
     "title": "Corporate Games AI gateway",
     "version": "1.0",
-    "description": "One key-based API through which AI assistants organise and host Corporate Games. GENERATED from the games' own code: do not edit. Read /ai first. AI HAND-OVER RULE: BEFORE the game starts the AI does all the work for the organizer or host, except payment: create, settings, invites, announcements, status, clone and so on, within the routes the game already has. LIVE actions (start the game, pause, resume, stop, next number, draw now, approving or deciding a claim) are never pressed by the AI. The AI gives the organizer or host the exact page address (the game's own organizer or host page) and says in one plain sentence what to press and when. For a game run by the clock (Corporate Tambola) there is no button to press: the AI says so honestly and gives the live game page to watch. It never invents a button. PAYMENT: the AI never pays. It may create and share the game's own payment link where the game allows it (the organizer's key, typed confirmation first). A person pays on the game's own payment page. Payment never goes through the home site. HUMAN-ONLY steps: the AI stops and hands over at publishing consent, at confirming a new Host's e-mail and mobile, and at anything that involves paying.",
+    "description": "One key-based API through which AI assistants organise and host Corporate Games. GENERATED from the games' own code: do not edit. Read /ai first. AI HAND-OVER RULE: BEFORE the game starts the AI does all the work for the organizer or host, except payment: create, settings, invites, announcements, status, clone and so on, within the routes the game already has. LIVE actions (start the game, pause, resume, stop, next number, draw now, approving or deciding a claim) are never pressed by the AI. The AI gives the organizer or host the exact page address (the game's own organizer or host page) and says in one plain sentence what to press and when. For a game run by the clock (Corporate Tambola) there is no button to press: the AI says so honestly and gives the live game page to watch. It never invents a button. PAYMENT: the AI never pays. For now the organizer makes and shares the payment link in their own console: the limited AI key, the only organizer-side key this gateway accepts from an AI, cannot make it. (If the game later lets that key do it, the AI may make and share the link after the person's typed confirmation.) A person pays on the game's own payment page. Payment never goes through the home site. HUMAN-ONLY steps: the AI stops and hands over at publishing consent, at confirming a new Host's e-mail and mobile, and at anything that involves paying.",
     "x-ai-hand-over-rule": [
       "BEFORE the game starts the AI does all the work for the organizer or host, except payment: create, settings, invites, announcements, status, clone and so on, within the routes the game already has.",
       "LIVE actions (start the game, pause, resume, stop, next number, draw now, approving or deciding a claim) are never pressed by the AI. The AI gives the organizer or host the exact page address (the game's own organizer or host page) and says in one plain sentence what to press and when. For a game run by the clock (Corporate Tambola) there is no button to press: the AI says so honestly and gives the live game page to watch. It never invents a button.",
-      "PAYMENT: the AI never pays. It may create and share the game's own payment link where the game allows it (the organizer's key, typed confirmation first). A person pays on the game's own payment page. Payment never goes through the home site.",
+      "PAYMENT: the AI never pays. For now the organizer makes and shares the payment link in their own console: the limited AI key, the only organizer-side key this gateway accepts from an AI, cannot make it. (If the game later lets that key do it, the AI may make and share the link after the person's typed confirmation.) A person pays on the game's own payment page. Payment never goes through the home site.",
       "HUMAN-ONLY steps: the AI stops and hands over at publishing consent, at confirming a new Host's e-mail and mobile, and at anything that involves paying."
     ]
   },
@@ -128,6 +128,7 @@
         "x-kind": "read",
         "x-common-action": "check_key",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/whoami"
         ],
@@ -191,6 +192,7 @@
         "x-kind": "read",
         "x-common-action": "check_key",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/whoami"
         ],
@@ -269,6 +271,7 @@
         "x-kind": "read",
         "x-common-action": "list_games",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/history"
         ],
@@ -346,6 +349,7 @@
         "x-kind": "read",
         "x-common-action": "list_games",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/history"
         ],
@@ -437,6 +441,7 @@
         "x-kind": "read",
         "x-common-action": "team_overview",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/org/team"
         ],
@@ -518,6 +523,7 @@
         "x-kind": "read",
         "x-common-action": "team_overview",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/org/team"
         ],
@@ -614,6 +620,7 @@
         "x-kind": "read",
         "x-common-action": "plan_start_time",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/z/schedule"
         ],
@@ -690,6 +697,7 @@
         "x-kind": "read",
         "x-common-action": "plan_start_time",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/z/schedule"
         ],
@@ -778,6 +786,7 @@
         "x-kind": "write",
         "x-common-action": "create_game",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/z/schedule",
           "POST /api/z",
@@ -1052,6 +1061,7 @@
         "x-kind": "read",
         "x-common-action": "game_status",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/z/{game_id}/summary",
           "GET /api/z/{game_id}/life"
@@ -1256,6 +1266,7 @@
         "x-kind": "read",
         "x-common-action": "game_status",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/z/{game_id}/summary",
           "GET /api/z/{game_id}/life"
@@ -1471,6 +1482,7 @@
         "x-kind": "write",
         "x-common-action": "change_settings",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/z/schedule",
           "PATCH /api/z/{game_id}/settings",
@@ -1810,6 +1822,7 @@
         "x-kind": "write",
         "x-common-action": "set_invites",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "PATCH /api/z/{game_id}/settings",
           "GET /api/z/{game_id}/summary"
@@ -2066,6 +2079,7 @@
         "x-kind": "write",
         "x-common-action": "create_payment_link",
         "x-needs-person-confirmation": true,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/z/{game_id}/summary",
           "POST /api/z/{game_id}/paylink"
@@ -2180,6 +2194,7 @@
         "x-kind": "read",
         "x-common-action": "share_payment_link",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/z/{game_id}/summary"
         ],
@@ -2263,6 +2278,7 @@
         "x-kind": "read",
         "x-common-action": "share_payment_link",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/z/{game_id}/summary"
         ],
@@ -2354,6 +2370,7 @@
         "x-kind": "read",
         "x-common-action": "payment_status",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/z/{game_id}/summary",
           "GET /api/paylink/{token}"
@@ -2447,6 +2464,7 @@
         "x-kind": "read",
         "x-common-action": "payment_status",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/z/{game_id}/summary",
           "GET /api/paylink/{token}"
@@ -2547,6 +2565,7 @@
         "x-kind": "read",
         "x-common-action": "cancel_preview",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/z/{game_id}/cancel-preview"
         ],
@@ -2628,6 +2647,7 @@
         "x-kind": "read",
         "x-common-action": "cancel_preview",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/z/{game_id}/cancel-preview"
         ],
@@ -2720,7 +2740,8 @@
         ],
         "x-kind": "write",
         "x-common-action": "end_or_delete_game",
-        "x-needs-person-confirmation": true,
+        "x-needs-person-confirmation": false,
+        "x-needs-person-approval": true,
         "x-game-calls": [
           "GET /api/z/{game_id}/summary",
           "POST /api/z/{game_id}/cancel"
@@ -2841,6 +2862,7 @@
         "x-kind": "read",
         "x-common-action": "guest_count",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/z/{game_id}/participants"
         ],
@@ -2948,6 +2970,7 @@
         "x-kind": "read",
         "x-common-action": "guest_count",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/z/{game_id}/participants"
         ],
@@ -3057,6 +3080,7 @@
         "x-kind": "read",
         "x-common-action": "results",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/z/{game_id}/results"
         ],
@@ -3141,6 +3165,7 @@
         "x-kind": "read",
         "x-common-action": "results",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/z/{game_id}/results"
         ],
@@ -3237,6 +3262,7 @@
         "x-kind": "read",
         "x-common-action": "list_prizes",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/z/{game_id}/prizes"
         ],
@@ -3325,6 +3351,7 @@
         "x-kind": "read",
         "x-common-action": "list_prizes",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/z/{game_id}/prizes"
         ],
@@ -3425,6 +3452,7 @@
         "x-kind": "write",
         "x-common-action": "mark_prize_given",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "POST /api/z/{game_id}/prizegiven"
         ],
@@ -3570,6 +3598,7 @@
         "x-kind": "write",
         "x-common-action": "announce",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "POST /api/z/{game_id}/announce"
         ],
@@ -3687,6 +3716,7 @@
         "x-kind": "read",
         "x-common-action": "end_or_delete_game",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/z/{game_id}/summary"
         ],
@@ -3783,6 +3813,7 @@
         "x-kind": "read",
         "x-common-action": "end_or_delete_game",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/z/{game_id}/summary"
         ],
@@ -3886,6 +3917,7 @@
         "x-kind": "read",
         "x-common-action": "list_control_requests",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/z/{game_id}/control/request"
         ],
@@ -3967,6 +3999,7 @@
         "x-kind": "read",
         "x-common-action": "list_control_requests",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/z/{game_id}/control/request"
         ],
@@ -4061,6 +4094,7 @@
         "x-kind": "read",
         "x-common-action": "timeline",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/z/{game_id}/life"
         ],
@@ -4139,6 +4173,7 @@
         "x-kind": "read",
         "x-common-action": "timeline",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/z/{game_id}/life"
         ],
@@ -4229,6 +4264,7 @@
         "x-kind": "read",
         "x-common-action": "report_status",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/z/{game_id}/reportlink"
         ],
@@ -4302,6 +4338,7 @@
         "x-kind": "read",
         "x-common-action": "report_status",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/z/{game_id}/reportlink"
         ],
@@ -4385,7 +4422,8 @@
         ],
         "x-kind": "write",
         "x-common-action": "delete_data",
-        "x-needs-person-confirmation": true,
+        "x-needs-person-confirmation": false,
+        "x-needs-person-approval": true,
         "x-game-calls": [
           "GET /api/z/{game_id}/summary",
           "POST /api/z/{game_id}/erase"
@@ -4498,6 +4536,7 @@
         "x-kind": "write",
         "x-common-action": "clone_game",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/z/schedule",
           "GET /api/z/{game_id}/summary",
@@ -4732,7 +4771,8 @@
         ],
         "x-kind": "write",
         "x-common-action": "retire_team_member",
-        "x-needs-person-confirmation": true,
+        "x-needs-person-confirmation": false,
+        "x-needs-person-approval": true,
         "x-game-calls": [
           "POST /api/org/team/retire"
         ],
@@ -4844,6 +4884,7 @@
         "x-kind": "write",
         "x-common-action": "change_extra_settings",
         "x-needs-person-confirmation": true,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "PATCH /api/z/{game_id}/settings",
           "GET /api/z/{game_id}/summary"
@@ -5267,7 +5308,8 @@
         ],
         "x-kind": "write",
         "x-common-action": "reopen_game",
-        "x-needs-person-confirmation": true,
+        "x-needs-person-confirmation": false,
+        "x-needs-person-approval": true,
         "x-game-calls": [
           "GET /api/z/{game_id}/summary",
           "GET /api/z/schedule",
@@ -5517,6 +5559,7 @@
         "x-kind": "read",
         "x-common-action": "activity_log",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/z/{game_id}/summary"
         ],
@@ -5624,6 +5667,7 @@
         "x-kind": "read",
         "x-common-action": "activity_log",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/z/{game_id}/summary"
         ],
@@ -5736,6 +5780,7 @@
         "x-kind": "read",
         "x-common-action": "list_keys",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/org/keys"
         ],
@@ -5809,6 +5854,7 @@
         "x-kind": "read",
         "x-common-action": "list_keys",
         "x-needs-person-confirmation": false,
+        "x-needs-person-approval": false,
         "x-game-calls": [
           "GET /api/org/keys"
         ],
@@ -5896,7 +5942,8 @@
         ],
         "x-kind": "write",
         "x-common-action": "fresh_ai_key",
-        "x-needs-person-confirmation": true,
+        "x-needs-person-confirmation": false,
+        "x-needs-person-approval": true,
         "x-game-calls": [
           "POST /api/org/ai/fresh"
         ],

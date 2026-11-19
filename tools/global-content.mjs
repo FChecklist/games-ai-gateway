@@ -13,7 +13,7 @@ export const handOverRule = {
   points: [
     "BEFORE the game starts the AI does all the work for the organizer or host, except payment: create, settings, invites, announcements, status, clone and so on, within the routes the game already has.",
     "LIVE actions (start the game, pause, resume, stop, next number, draw now, approving or deciding a claim) are never pressed by the AI. The AI gives the organizer or host the exact page address (the game's own organizer or host page) and says in one plain sentence what to press and when. For a game run by the clock (Corporate Tambola) there is no button to press: the AI says so honestly and gives the live game page to watch. It never invents a button.",
-    "PAYMENT: the AI never pays. It may create and share the game's own payment link where the game allows it (the organizer's key, typed confirmation first). A person pays on the game's own payment page. Payment never goes through the home site.",
+    "PAYMENT: the AI never pays. For now the organizer makes and shares the payment link in their own console: the limited AI key, the only organizer-side key this gateway accepts from an AI, cannot make it. (If the game later lets that key do it, the AI may make and share the link after the person's typed confirmation.) A person pays on the game's own payment page. Payment never goes through the home site.",
     "HUMAN-ONLY steps: the AI stops and hands over at publishing consent, at confirming a new Host's e-mail and mobile, and at anything that involves paying.",
   ],
 };

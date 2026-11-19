@@ -1,6 +1,6 @@
 # Part 3 (AI API): status, 19 Nov 2026
 
-Scope: the API Hub (`C:\ct\api-hub`, local, no remote) and the games AI gateway (this repo). Nothing is deployed. Nothing was pushed: neither repo has a remote.
+Scope: the API Hub (`C:\ct\api-hub`, local, no remote) and the games AI gateway (this repo). Nothing is deployed. Both repos are private on GitHub (FChecklist/api-hub, FChecklist/games-ai-gateway); pushes wait when the network is down. Read section 9 first: it is the current state.
 
 ## Summary
 
@@ -122,3 +122,14 @@ A PASS would need decision 1 or 2 from the owner (or an owner statement that the
 **If both are Yes:** the two Medium findings can be closed with code and tests; I would then run the audit again until two PASSes in a row on the same commit.
 
 **PASS criterion (proposal):** an audit round passes when it has no Blocker, no High, and no Medium for which a fix exists and is allowed by the owner's decisions. Any remaining Medium needs a written owner decision to accept it (date, reason), recorded in this file. Two PASSes in a row on the same commit, by the same model setting, are needed. The audit prompt must show the accepted risks, so the model does not report them again as new findings; they stay visible. Go-live items that are openly not built (shared approval store, deployment) are listed separately and are not findings.
+
+## 9. After the owner said YES to Q1 and YES to Q2 (2026-11-20): what is now true
+
+**This section replaces sections 5 to 8 as the current state.** Sections 5 to 8 are the history of the audit rounds and the two questions; where they say the three irreversible steps (erase guest data, retire a team member, a fresh AI key) can be completed by an AI with a typed sentence, or that the organizer key is accepted from an AI, that is no longer so.
+
+- **Q1 (done in code and tests):** `erase_guest_data`, `retire_team_member` and `request_fresh_ai_key` are approval steps of kind "irreversible". The AI (limited key `cta_`) can only ASK; the answer is 409 `approval_required` with a page address. A person opens it and presses Approve with their own organizer key, which must differ from the key that asked. No typed sentence is accepted for these steps (a forged one is answered `approval_required` again). Tests: `test/limited-key-only.test.mjs`, `test/lifecycle.test.mjs` (erase and retire through the page), `test/gaps.test.mjs` (fresh key through the page, mail sent or not), `test/approval.test.mjs` (the five approval steps are listed exactly).
+- **Q2 (done in code and tests, default ON):** the gateway refuses the organizer key `ctk_` from an AI with 403 `organizer_key_not_accepted`; only the limited key `cta_` and Host keys `cth_` work. The setting `ACCEPT_ORGANIZER_KEY=1` (owner only, a Worker variable) turns the old behaviour back on; any other value, or none, refuses. The approval page still takes a person's `ctk_`. AI-facing text, playbooks, README, error catalog and the deploy note were updated; the payment link, cancel, copy and reopen are console steps for the organizer unless the game lets the limited key do them.
+- **Step 1 of the two-step plan (the Tambola builder):** a message asking that the limited key (`cta_`) may create a payment link was sent to the builder's session. **No answer yet.** Until the game does this, making the payment link stays a console step; when it does, set `ai_key` on `create_payment_link` (one line), regenerate, and the organizer playbook can use it again. Nothing was assumed.
+- **Residual risks the owner has now accepted (decision D7, 2026-11-20):** (a) with `ACCEPT_ORGANIZER_KEY=1` the old risk returns; (b) a person who pastes their `ctk_` into an AI's chat has still given that AI the key, whatever the gateway does (the gateway cannot see a paste; the text tells the organizer not to); (c) the approval page cannot tell that the approver is really a person and not another program holding a second `ctk_`.
+- **Test counts:** the full gateway suite passes (see the commit message); drift is clean against `be7e4da`.
+- **Audit:** see section 10.
