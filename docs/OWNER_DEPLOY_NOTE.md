@@ -61,6 +61,8 @@ Nothing happens on a general "yes". Each item needs the owner's words in chat:
 5. **Any paid step** (for example the Workers Logs storage, or a plan above free) is a separate yes. The plan uses the free plan only.
 6. **The secret `GATEWAY_SECRET`** is created by the owner (`wrangler secret put GATEWAY_SECRET`, at least 32 random characters); no one else types it and it is never written into a file.
 
+**Order of events (Tambola builder, 2026-11-20):** the builder has NOT yet let the limited key (`cta_`) make a payment link; it asked BOSS to confirm first and will make a separate change, and only the owner can deploy it. Do not deploy the gateway with the organizer-key refusal on until the owner confirms that game change is live; if the gateway must go first, set `ACCEPT_ORGANIZER_KEY=1` for that time and remove it afterwards.
+
 **Setting to know:** `ACCEPT_ORGANIZER_KEY` is NOT set on purpose: by default the gateway refuses the organizer's own key (`ctk_`) from an AI and works with the limited AI key (`cta_`) and Host keys only (owner decision, 2026-11-20). Test it after the go with a `cta_` key; a `ctk_` must answer 403 `organizer_key_not_accepted`.
 
 ## 5. After the go (so the owner knows what to expect)
