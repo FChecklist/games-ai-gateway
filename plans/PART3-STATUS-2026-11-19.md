@@ -104,3 +104,21 @@ Not fixable by the builder (owner decisions already open in `docs/AUDIT-2026-11-
 3. **Shared approval store** (go-live item, not a defect): until deployed the two money steps answer `approval_unavailable`.
 
 A PASS would need decision 1 or 2 from the owner (or an owner statement that the residual risk is accepted); I did not word the audit prompt to hide them.
+
+## 8. Two owner questions (plain English) and a PASS criterion
+
+**Q1. Should an AI never be able to confirm, by itself, the steps that erase guests' data, retire a team member's key, or ask for a fresh AI key?**
+- *The risk today:* these steps ask for a typed sentence. If you give your AI your organizer key (`ctk_`), the AI sees the sentence and can type it itself, so no person has really agreed. (Making a payment link and switching to host-calling work the same way; they are lower risk because they move no money and erase nothing.)
+- *Yes means:* these three steps work like cancelling a paid game does today: the AI can only ask, you get a link and approve it yourself on a gateway page with your own key. Cost: the three steps become one tap slower, and need a person each time. Nothing else changes.
+- *No means:* things stay as they are, and the risk above stays for anyone who gives their AI the organizer key.
+- *Recommendation:* **Yes.** The three steps are rare and cannot be undone, and the change is one line each plus tests.
+
+**Q2. Should the organizer's AI be allowed to use only the limited AI key (`cta_`), never your organizer key (`ctk_`)?**
+- *The risk today:* if you hand an AI your organizer key, it holds the key you would use to approve things, so approvals protect you only as long as you do not do that.
+- *Yes means:* the gateway refuses `ctk_` from AIs. The AI works only with the limited key, which cannot pay, erase, copy games or touch the team. For this to work, the Tambola builder must first allow the limited key to create a payment link (it pays nothing; you still pay). Until then, making payment links stays a step you do in your console.
+- *No means:* the gateway keeps accepting `ctk_`, with the written warning "give your AI only the limited key".
+- *Recommendation:* **Yes, in two steps:** ask the game's builder to let the limited key create a payment link, then switch the refusal on (one setting, easy to turn off).
+
+**If both are Yes:** the two Medium findings can be closed with code and tests; I would then run the audit again until two PASSes in a row on the same commit.
+
+**PASS criterion (proposal):** an audit round passes when it has no Blocker, no High, and no Medium for which a fix exists and is allowed by the owner's decisions. Any remaining Medium needs a written owner decision to accept it (date, reason), recorded in this file. Two PASSes in a row on the same commit, by the same model setting, are needed. The audit prompt must show the accepted risks, so the model does not report them again as new findings; they stay visible. Go-live items that are openly not built (shared approval store, deployment) are listed separately and are not findings.
