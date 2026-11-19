@@ -61,6 +61,8 @@ Nothing happens on a general "yes". Each item needs the owner's words in chat:
 5. **Any paid step** (for example the Workers Logs storage, or a plan above free) is a separate yes. The plan uses the free plan only.
 6. **The secret `GATEWAY_SECRET`** is created by the owner (`wrangler secret put GATEWAY_SECRET`, at least 32 random characters); no one else types it and it is never written into a file.
 
+**Setting to know:** `ACCEPT_ORGANIZER_KEY` is NOT set on purpose: by default the gateway refuses the organizer's own key (`ctk_`) from an AI and works with the limited AI key (`cta_`) and Host keys only (owner decision, 2026-11-20). Test it after the go with a `cta_` key; a `ctk_` must answer 403 `organizer_key_not_accepted`.
+
 ## 5. After the go (so the owner knows what to expect)
 
 `GET /ai`, `/ai/llms.txt` and `/openapi.json` answer without a key; a call with no key answers `missing_key`; a call with a test organizer key on a TEST game works; home's own pages are unchanged. The version id, the date and the live game commit are written in the deploy log.

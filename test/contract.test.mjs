@@ -1,7 +1,7 @@
 // CONTRACT TESTS against the REAL game code (local in-memory harness): every action, every role, every state the gateway claims, answered as published.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { requireGame, startHarness, makeGateway, makeAccount, startAtIn, registry, API } from "./helpers.mjs";
+import { requireGame, startHarness, makeGateway, makeAccount, startAtIn, registry, API, personApproves } from "./helpers.mjs";
 import { paidGame } from "./agent.mjs";
 
 const g = registry.games.tambola;
@@ -137,11 +137,11 @@ test("the cancel preview, then cancel with the typed sentence, then erase: each 
   const d = first.json.error.details; assert.equal(d.confirm_phrase, `CANCEL GAME ${draft}`);
   const done = await act(A.orgKey, "cancel_game", { game_id: draft, confirm: { phrase: d.confirm_phrase, token: d.confirmation_token } }, { headers: idk });
   assert.equal(done.status, 200, done.text); assert.equal(done.json.state, "cancelled");
-  const er1 = await act(A.orgKey, "erase_guest_data", { game_id: fx.gameId }, { headers: { "idempotency-key": "erase-0001-abcdefgh" } });
-  assert.equal(er1.json.error.code, "confirmation_required");
-  const e = er1.json.error.details;
-  const er2 = await act(A.orgKey, "erase_guest_data", { game_id: fx.gameId, confirm: { phrase: e.confirm_phrase, token: e.confirmation_token } }, { headers: { "idempotency-key": "erase-0001-abcdefgh" } });
-  assert.equal(er2.status, 200, er2.text);
+  // erasing now needs a PERSON's approval on the gateway page (the typed sentence is no longer accepted for it)
+  const er1 = await act(A.aiKey, "erase_guest_data", { game_id: fx.gameId }, { headers: { "idempotency-key": "erase-0001-abcdefgh" } });
+  assert.equal(er1.json.error.code, "approval_required");
+  const er2 = await personApproves(G, er1, A.orgKey);
+  assert.match(er2.text, /Approved|Done|erased/i, er2.text.slice(0, 300));
   const left = await H.h("sql", { sql: "select count(*) as n from persons" }).catch(() => null);
   void left;
 });

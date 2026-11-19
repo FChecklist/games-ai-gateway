@@ -4371,7 +4371,7 @@
       "post": {
         "operationId": "tambola_erase_guest_data",
         "summary": "Erase all guest data now",
-        "description": "Permanently deletes every guest's name, number and technical record for this game. Winner records stay. This cannot be undone. Guest data is anyway erased by the system within 24 hours after the game ends.\n\nRoles: organizer. Needs the person's confirmation: the first call answers 409 confirmation_required with the sentence to type.",
+        "description": "Permanently deletes every guest's name, number and technical record for this game. Winner records stay. This cannot be undone. Guest data is anyway erased by the system within 24 hours after the game ends.\n\nRoles: organizer. Moves money or credit: the call answers 409 approval_required with a page address. Only a person can approve it on that page with their own organizer key; the AI cannot.",
         "tags": [
           "tambola"
         ],
@@ -4718,7 +4718,7 @@
       "post": {
         "operationId": "tambola_retire_team_member",
         "summary": "Retire a Host or Co-host",
-        "description": "Retires one Host or Co-host so their key stops working at once (a Co-host's name and number are erased). Use the member id from team_overview. A retired Host key cannot be brought back; the organizer adds a new Host in the console.\n\nRoles: organizer. Needs the person's confirmation: the first call answers 409 confirmation_required with the sentence to type.",
+        "description": "Retires one Host or Co-host so their key stops working at once (a Co-host's name and number are erased). Use the member id from team_overview. A retired Host key cannot be brought back; the organizer adds a new Host in the console.\n\nRoles: organizer. Moves money or credit: the call answers 409 approval_required with a page address. Only a person can approve it on that page with their own organizer key; the AI cannot.",
         "tags": [
           "tambola"
         ],
@@ -5882,7 +5882,7 @@
       "post": {
         "operationId": "tambola_request_fresh_ai_key",
         "summary": "Ask the game to e-mail the organizer a fresh 24-hour AI key",
-        "description": "The game e-mails the organizer a new AI work key that works for 24 hours (a safer key than the organizer key: it cannot pay, cancel, erase or manage keys and the team). The key goes to the organizer's e-mail ONLY: the AI never sees it. The organizer pastes it into the conversation themself.\n\nRoles: organizer. Needs the person's confirmation: the first call answers 409 confirmation_required with the sentence to type.",
+        "description": "The game e-mails the organizer a new AI work key that works for 24 hours (a safer key than the organizer key: it cannot pay, cancel, erase or manage keys and the team). The key goes to the organizer's e-mail ONLY: the AI never sees it. The organizer pastes it into the conversation themself.\n\nRoles: organizer. Moves money or credit: the call answers 409 approval_required with a page address. Only a person can approve it on that page with their own organizer key; the AI cannot.",
         "tags": [
           "tambola"
         ],
@@ -5989,7 +5989,7 @@
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer",
-        "description": "The organizer key (ctk_...), the game's limited AI work key (cta_...) or the host key (cth_...). Passed to the game, never stored by the gateway."
+        "description": "The game's limited AI work key (cta_...) or the host key (cth_...). The organizer's own key (ctk_...) is refused by default. Passed to the game, never stored by the gateway."
       }
     },
     "schemas": {
@@ -6155,6 +6155,7 @@
               "hub_refused",
               "action_disabled",
               "key_blocked",
+              "organizer_key_not_accepted",
               "wrong_state",
               "rate_limited",
               "start_time_not_allowed",

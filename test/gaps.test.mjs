@@ -3,7 +3,7 @@
 // plus the safety cases that belong to them: wrong key kind, wrong role, skipped confirmation, links, personal data, keys never shown.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { requireGame, startHarness, makeGateway, makeAccount, startAtIn, API, bundle, idem } from "./helpers.mjs";
+import { requireGame, startHarness, makeGateway, makeAccount, startAtIn, API, bundle, idem, personApproves } from "./helpers.mjs";
 import { paidGame } from "./agent.mjs";
 import { runners } from "../games/tambola/runtime.mjs";
 
@@ -237,14 +237,16 @@ test("O04 the game's limited AI key (cta_): accepted as the organizer role with 
   const chk = await read(acct.aiKey, "check_key");
   assert.equal(chk.status, 200, chk.text); assert.equal(chk.json.role, "organizer"); assert.equal(chk.json.result.key_kind, "ai"); assert.equal(chk.json.result.limited, true);
   const ids = chk.json.allowed_next_actions.map((a) => a.action);
-  for (const never of ["create_payment_link", "share_payment_link", "cancel_game_preview", "erase_guest_data", "clone_game", "retire_team_member", "list_signin_keys", "request_fresh_ai_key"]) assert.ok(!ids.includes(never), `${never} is not offered to the limited key`);
+  for (const never of ["create_payment_link", "share_payment_link", "cancel_game_preview", "clone_game", "list_signin_keys"]) assert.ok(!ids.includes(never), `${never} is not offered to the limited key`);
+  // the three irreversible steps are offered for ASKING only (owner decision Q1): a person approves them on the gateway page
+  for (const asked of ["erase_guest_data", "retire_team_member", "request_fresh_ai_key"]) { const a = reg.actions.find((x) => x.id === asked); assert.equal(a.human_approval.always, true, asked); assert.equal(a.human_approval.kind, "irreversible", asked); }
   // the two steps that move money are offered for ASKING only: a person approves them (see approval.test.mjs)
   assert.ok(ids.includes("create_game") && ids.includes("list_activity") && ids.includes("team_overview"));
   const master = await read(acct.orgKey, "check_key");
   assert.equal(master.json.result.key_kind, "master"); assert.equal(master.json.result.limited, false);
   // every organizer action that the registry does not mark for the limited key is refused with a clear message, and nothing reaches the game
-  const refusedActions = reg.actions.filter((a) => a.roles.includes("organizer") && !a.ai_key && !a.human_approval); // (the two human-approval steps are tested in approval.test.mjs)
-  assert.ok(refusedActions.length >= 8);
+  const refusedActions = reg.actions.filter((a) => a.roles.includes("organizer") && !a.ai_key && !a.human_approval); // (the human-approval steps are tested in approval.test.mjs and here)
+  assert.ok(refusedActions.length >= 5, String(refusedActions.length));
   const gid = await draft(acct.orgKey, "Limited Key Game");
   const before = gameCalls.length;
   for (const a of refusedActions) {
@@ -265,42 +267,49 @@ test("O04 the game's limited AI key (cta_): accepted as the organizer role with 
   assert.ok(!fakeText.includes("cta_" + "a".repeat(48)), "a refused key is never repeated");
 });
 
-test("O04 request_fresh_ai_key: typed sentence first; the new key is e-mailed to the organizer and never shown, even when the game could not send the mail", async () => {
+test("O04 request_fresh_ai_key: the AI only ASKS; a person approves on the page; the new key is e-mailed to the organizer and never shown, even when the game could not send the mail", async () => {
   await H.h("reset");
   const acct = await makeAccount(H);
   const list0 = (await read(acct.orgKey, "list_signin_keys", {})).json.result.keys.length;
-  const r = await confirmed(acct.orgKey, "request_fresh_ai_key", {});
-  assert.equal(r.status, 200, r.text);
-  assert.deepEqual(Object.keys(r.json.result).sort(), ["expiresMs", "ok", "sent"].sort());
-  const noCard = JSON.stringify({ ...r.json, card: undefined, next_cards: undefined }); // (the instruction card legitimately names the Authorization header)
-  assert.ok(!KEY_SHAPE.test(r.text) && !/aiMessage|Authorization|paste this|your key is/i.test(noCard), "no key and no paste text in the answer (in the test setup the game cannot send mail and hands the key back: it is dropped)");
-  assert.equal(typeof r.json.result.sent, "boolean"); // in the test setup the game usually cannot send mail (its allow-list is for the owner) and hands the key back: it is dropped
-  assert.match(r.json.say_to_organizer, r.json.result.sent ? /e-mailed a fresh AI key/i : /could not e-mail/i);
-  assert.equal((await read(acct.orgKey, "list_signin_keys", {})).json.result.keys.length, list0 + 1, "the game made one key (it is not shown anywhere)");
-  // refused for the limited key and a Host; needs the Idempotency-Key; a wrong sentence does nothing
-  for (const key of [acct.aiKey, acct.hostKey]) { const x = await G.act(key, "request_fresh_ai_key", {}, { headers: { "idempotency-key": idem() } }); assert.equal(x.status, 403); assert.equal(x.json.error.code, "role_not_allowed"); }
-  const noKey = await G.act(acct.orgKey, "request_fresh_ai_key", {}); assert.equal(noKey.status, 400); assert.equal(noKey.json.error.code, "idempotency_key_required");
   const h = { "idempotency-key": idem() };
-  const ask = await G.act(acct.orgKey, "request_fresh_ai_key", {}, { headers: h });
-  const wrong = await G.act(acct.orgKey, "request_fresh_ai_key", { confirm: { phrase: "YES PLEASE", token: ask.json.error.details.confirmation_token } }, { headers: h });
-  assert.equal(wrong.status, 409); assert.equal(wrong.json.error.code, "confirmation_required");
-  assert.equal((await read(acct.orgKey, "list_signin_keys", {})).json.result.keys.length, list0 + 1, "nothing was made by the wrong sentence");
+  const ask = await G.act(acct.aiKey, "request_fresh_ai_key", {}, { headers: h });
+  assert.equal(ask.status, 409, ask.text); assert.equal(ask.json.error.code, "approval_required");
+  assert.ok(!/confirm_phrase|confirmation_token/.test(ask.text), "no typed sentence is offered for it any more");
+  assert.equal((await read(acct.orgKey, "list_signin_keys", {})).json.result.keys.length, list0, "nothing was made by asking");
+  // a typed sentence does nothing
+  const forged = await G.act(acct.aiKey, "request_fresh_ai_key", { confirm: { phrase: "YES PLEASE", token: "0".repeat(40) } }, { headers: h });
+  assert.equal(forged.json.error.code, "approval_required");
+  // a Host cannot ask; it needs the Idempotency-Key
+  const hostTry = await G.act(acct.hostKey, "request_fresh_ai_key", {}, { headers: { "idempotency-key": idem() } }); assert.equal(hostTry.status, 403); assert.equal(hostTry.json.error.code, "role_not_allowed");
+  const noKey = await G.act(acct.aiKey, "request_fresh_ai_key", {}); assert.equal(noKey.status, 400); assert.equal(noKey.json.error.code, "idempotency_key_required");
+  // the AI's own key cannot approve; the person's organizer key can
+  const byAi = await personApproves(G, ask, acct.aiKey);
+  assert.doesNotMatch(byAi.text, /e-mailed a fresh AI key|could not e-mail/i);
+  assert.equal((await read(acct.orgKey, "list_signin_keys", {})).json.result.keys.length, list0, "the AI cannot approve its own request");
+  const page = await G.page("GET", new URL(ask.json.error.details.approval_url).pathname);
+  assert.match(page.text, /limited AI key/); assert.ok(!KEY_SHAPE.test(page.text));
+  const done = await personApproves(G, ask, acct.orgKey);
+  assert.ok(!KEY_SHAPE.test(done.text) && !/aiMessage|paste this|your key is/i.test(done.text), "no key and no paste text on the page (in the test setup the game cannot send mail and hands the key back: it is dropped)");
+  assert.match(done.text, /e-mailed a fresh AI key|could not e-mail/i);
+  assert.equal((await read(acct.orgKey, "list_signin_keys", {})).json.result.keys.length, list0 + 1, "the game made one key (it is not shown anywhere)");
 });
 
-test("O04 request_fresh_ai_key (unit, a stubbed game): when the mail is sent the answer says so; when it is not, the key the game hands back is dropped", async () => {
+test("O04 request_fresh_ai_key (unit, a stubbed game): when the mail is sent the page says so; when it is not, the key the game hands back is dropped", async () => {
   await H.h("reset");
   const acct = await makeAccount(H);
   const SECRET = "cta_" + "ab".repeat(24);
   for (const [reply, sent] of [[{ ok: true, mailed: true, expiresMs: 1234567 }, true], [{ ok: true, mailed: false, expiresMs: 1234567, aiMessage: `Use this key: ${SECRET}` }, false]]) {
     const fetchImpl = async (input, init) => { const u = new URL(typeof input === "string" ? input : input.url); return u.pathname === "/api/org/ai/fresh" ? new Response(JSON.stringify(reply), { status: 200, headers: { "content-type": "application/json" } }) : fetch(input, init); };
     const S = makeGateway(H.origin, { fetchImpl });
-    const h = { "idempotency-key": idem() };
-    const a = await S.act(acct.orgKey, "request_fresh_ai_key", {}, { headers: h });
-    const r = await S.act(acct.orgKey, "request_fresh_ai_key", { confirm: { phrase: a.json.error.details.confirm_phrase, token: a.json.error.details.confirmation_token } }, { headers: h });
-    assert.equal(r.status, 200, r.text); assert.equal(r.json.result.sent, sent); assert.equal(r.json.result.expiresMs, 1234567);
+    const a = await S.act(acct.aiKey, "request_fresh_ai_key", {}, { headers: { "idempotency-key": idem() } });
+    assert.equal(a.json.error.code, "approval_required");
+    const r = await personApproves(S, a, acct.orgKey);
+    assert.match(r.text, sent ? /e-mailed a fresh AI key/i : /could not e-mail/i);
     assert.ok(!r.text.includes(SECRET) && !r.text.includes("aiMessage"), "the key is never passed on");
-    const replay = await S.act(acct.orgKey, "request_fresh_ai_key", { confirm: { phrase: a.json.error.details.confirm_phrase, token: a.json.error.details.confirmation_token } }, { headers: h });
-    assert.equal(replay.headers.get("idempotent-replay"), "true"); assert.ok(!replay.text.includes(SECRET));
+    const again = await personApproves(S, a, acct.orgKey); // single use: a second press does nothing
+    assert.ok(!again.text.includes(SECRET));
+    const st = await S.call("GET", a.json.error.details.status_path, { key: acct.aiKey });
+    assert.equal(st.json.approval.status, "done"); assert.ok(!st.text.includes(SECRET));
   }
 });
 

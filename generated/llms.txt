@@ -30,6 +30,6 @@
 
 ## How a call works
 
-- Header `Authorization: Bearer <organizer key ctk_, AI work key cta_ or host key cth_>` and `X-AI-Agent: <your name>`.
+- Header `Authorization: Bearer <AI work key cta_ or host key cth_>` and `X-AI-Agent: <your name>`.
 - Every answer lists `allowed_next_actions`: follow them.
 - Irreversible steps need the person's typed confirmation.

@@ -237,8 +237,9 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
     if (lim) { const e = new Refusal("rate_limited", `Too many requests. Wait ${lim.retry_after_s} seconds, then continue.`, { status: 429, retryable: true, recovery: [`Wait ${lim.retry_after_s} seconds before the next call.`] }); e.retry_after_s = lim.retry_after_s; throw e; }
 
     ctx.role = await resolveRole(ctx, gameId, { fresh: actionId === "check_key" }); // check_key always asks the game, so a retired key is never reported as working
-    ctx.roleHeaders = reg.games[gameId].credentials[ctx.role].extra_headers;
-    const aiRefusal = () => new Refusal("role_not_allowed", `This is the game's limited AI work key (cta_). It cannot do '${actionId}': the game keeps this step for the organizer's own key or the console.`, { status: 403, recovery: ["Tell the organizer this step is done in their console, or with their organizer key if they choose to give it.", "Do not ask for the organizer key unless the organizer offers it."] });
+    // Owner decision Q2: an AI works only with the limited AI key (cta_) or a Host key; the organizer's own key (ctk_) is the key a PERSON approves with, so an AI must never hold it. Switchable: ACCEPT_ORGANIZER_KEY=1.
+    if (ctx.keyKind === "master" && !c.accept_master_key) throw new Refusal("organizer_key_not_accepted", "This is the organizer's own key (ctk_). This gateway does not accept it from an AI: it is the key a person uses to approve steps. Nothing was done. Ask the organizer to give you the game's limited AI key (cta_) from their console instead, and to forget that they ever pasted the organizer key here (they can make a fresh one in their console if they are worried).", { status: 403, details: { accepted_keys: ["cta_ (limited AI key)", "cth_ (Host key)"] }, recovery: ["Do not ask for the organizer key again.", "Ask the organizer for the game's limited AI key (cta_): they get it in their console under AI key.", "Steps that need the organizer (paying, cancelling, erasing, retiring a team member) are done by the organizer in their console, or approved by them on a gateway page."] });
+    const aiRefusal = () => new Refusal("role_not_allowed", `This is the game's limited AI work key (cta_). It cannot do '${actionId}': the game keeps this step for the organizer's console.`, { status: 403, recovery: ["Tell the organizer this step is done in their console, or with their organizer key if they choose to give it.", "Do not ask for the organizer key unless the organizer offers it."] });
     // a step that needs a person's approval may be ASKED for by the limited AI key; whether it is asked for at all is decided after the game's state is known (see below)
     if (ctx.keyKind === "ai" && !action.ai_key && !action.human_approval && action.roles.includes(ctx.role)) throw aiRefusal();
     if (!action.roles.includes(ctx.role)) throw new Refusal("role_not_allowed", `The ${ctx.role} role cannot do '${actionId}'. ${action.roles.length ? `It is for: ${action.roles.join(", ")}.` : ""}`, { status: 403, recovery: ctx.role === "host" ? ["Ask the organizer to do this step, or to use the organizer key."] : ["Tell the organizer this is not available through this API."] });
@@ -298,7 +299,7 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
       if (!rec) throw new Refusal("approval_limit", "Too many approval requests are open for this key. Wait for them to be answered or to expire.", { status: 429, retryable: true, recovery: ["Wait 10 minutes. Do not ask again for the same thing."] });
       const origin = new URL(request.url).origin;
       const approval_url = `${origin}/approve/${rec.id}`;
-      throw Object.assign(new Refusal("approval_required", `This step moves money or credit, so only a person can approve it. Nothing was done. Tell the organizer what you asked for, give them this page, and ask them to open it and press Approve: ${approval_url} . The page asks for their own organizer key. Never ask them to give that key to you, and never type anything for them.`, { status: 409, details: { approval_id: rec.id, approval_url, status_path: `${API}/${gameId}/approvals/${rec.id}`, valid_seconds: Math.max(1, Math.round((rec.expiresAt - clock()) / 1000)), what_will_happen: ha.words, can_the_ai_approve: false }, recovery: ["Ask the organizer to open approval_url and press Approve.", "Do not ask for their organizer key. Do not retry this call in a loop.", "Later read status_path to see the outcome, then call game_status."] }), { state: pre?.state });
+      throw Object.assign(new Refusal("approval_required", `${ha.kind === "irreversible" ? "This step cannot be undone, so only a person can approve it." : "This step moves money or credit, so only a person can approve it."} Nothing was done. Tell the organizer what you asked for, give them this page, and ask them to open it and press Approve: ${approval_url} . The page asks for their own organizer key. Never ask them to give that key to you, and never type anything for them.`, { status: 409, details: { approval_id: rec.id, approval_url, status_path: `${API}/${gameId}/approvals/${rec.id}`, valid_seconds: Math.max(1, Math.round((rec.expiresAt - clock()) / 1000)), what_will_happen: ha.words, can_the_ai_approve: false }, recovery: ["Ask the organizer to open approval_url and press Approve.", "Do not ask for their organizer key. Do not retry this call in a loop.", "Later read status_path to see the outcome, then call game_status."] }), { state: pre?.state });
     }
 
     // ---- confirmation by the person
@@ -336,7 +337,7 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
   }
 
   // ------------------------------------------------------------ the human approval page (audit F02)
-  const wordsFor = (rec) => { const ha = actionById(rec.game, rec.action)?.human_approval; return `${ha?.words ?? "A step that moves money or credit."} Game: ${rec.gameId}.${rec.input?.start_at ? ` New start: ${rec.input.start_at}.` : ""}`; };
+  const wordsFor = (rec) => { const ha = actionById(rec.game, rec.action)?.human_approval; return `${ha?.words ?? "A step that moves money or credit."}${rec.gameId ? ` Game: ${rec.gameId}.` : ""}${rec.input?.team_ref ? ` Team member id: ${rec.input.team_ref}.` : ""}${rec.input?.start_at ? ` New start: ${rec.input.start_at}.` : ""}`; };
   const STATE_NOTE = {
     done: (rec) => rec.outcome ?? "Done.",
     failed: (rec) => rec.outcome ?? "The game did not allow it. Nothing was changed.",
@@ -383,11 +384,11 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
       const who = await gameFetch(ctx, rec.game, "GET", "/api/whoami", {});
       if (who.status !== 200 || who.json?.kind !== "master") { rec.status = "pending"; return bad(who.status === 200 ? "This key is not an organizer key. Only an organizer key can approve." : "The game does not know this key. Check it in your console."); }
       const io = makeIo(ctx, ctx.action, rec.game);
-      const pre = await stateOf(ctx, rec.game, rec.gameId, io);
-      if (!ctx.action.enforce_states.includes(pre.state)) throw new Refusal("wrong_state", `The game is now '${pre.state}', so this step is no longer possible. Nothing was changed.`, { status: 409 });
+      const pre = rec.gameId ? await stateOf(ctx, rec.game, rec.gameId, io) : null;
+      if (pre && !ctx.action.enforce_states.includes(pre.state)) throw new Refusal("wrong_state", `The game is now '${pre.state}', so this step is no longer possible. Nothing was changed.`, { status: 409 });
       if (await hubBlocks(rec)) throw new Refusal("hub_refused", HUB_STOPPED, { status: 503 }); // asked again IMMEDIATELY before the step runs (audit G1)
       const out = await games[rec.game].runners[rec.action](rec.input, io, { activity, keyId });
-      const st = (await stateOf(ctx, rec.game, rec.gameId, makeIo(ctx, { calls: ["summary", "life"] }, rec.game))).state;
+      const st = rec.gameId ? (await stateOf(ctx, rec.game, rec.gameId, makeIo(ctx, { calls: ["summary", "life"] }, rec.game))).state : "no_game";
       outcome = { ok: true, text: games[rec.game].say(rec.action, st, { say_key: out.say_key, say_text: out.say_text }) };
     } catch (e) {
       outcome = { ok: false, text: e instanceof Refusal ? e.message : "The gateway had a problem. Nothing was changed unless the game says so. Check the game in your console." };

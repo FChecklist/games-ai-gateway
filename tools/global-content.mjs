@@ -29,10 +29,10 @@ export const doNotGlobal = [
 
 // Every error code the engine can answer. A test checks the engine and this table agree.
 export const errorCatalog = [
-  { code: "missing_key", status: 401, meaning: "No key was sent.", todo: "Ask the organizer for their organizer key (ctk_) or AI work key (cta_), or the host for their host key (cth_), and send it as 'Authorization: Bearer <key>'." },
+  { code: "missing_key", status: 401, meaning: "No key was sent.", todo: "Ask the organizer for the game's limited AI work key (cta_), or the host for their host key (cth_), and send it as 'Authorization: Bearer <key>'." },
   { code: "key_not_accepted", status: 401, meaning: "The key is not a valid organizer, AI work or host key, or the game does not know it.", todo: "Ask for the key again from the console. Do not guess keys." },
-  { code: "unsupported_key_kind", status: 403, meaning: "A key of another kind (for example a Co-host or a game AI link key) was sent.", todo: "Only the organizer key, the game's limited AI work key (cta_) and the host key work. Ask for one of them." },
-  { code: "role_not_allowed", status: 403, meaning: "This role cannot do this action (for example a host creating a game).", todo: "Tell the organizer. Ask for the organizer key or ask the organizer to do the step." },
+  { code: "unsupported_key_kind", status: 403, meaning: "A key of another kind (for example a Co-host or a game AI link key) was sent.", todo: "Only the game's limited AI work key (cta_) and the host key (cth_) work. Ask for one of them." },
+  { code: "role_not_allowed", status: 403, meaning: "This role cannot do this action (for example a host creating a game).", todo: "Tell the organizer that this step is done in their console. Do not ask for the organizer key." },
   { code: "unknown_action", status: 404, meaning: "No such action.", todo: "Use only the actions in allowed_next_actions." },
   { code: "unknown_game", status: 404, meaning: "No such game connected to the gateway.", todo: "Open /api/ai/v1 for the list of games." },
   { code: "not_found", status: 404, meaning: "Unknown address.", todo: "Start at /ai." },
@@ -53,6 +53,7 @@ export const errorCatalog = [
   { code: "hub_refused", status: 503, meaning: "The API Hub (the shared status page) says this product, this step or the whole Hub is switched off or read-only, or its status could not be read. Nothing was done.", todo: "Do not retry. Tell the organizer to use their console. Reads may still work." },
   { code: "action_disabled", status: 503, meaning: "The gateway's owner switched this one step off. Nothing was done.", todo: "Do not retry. Tell the organizer to do it in their console." },
   { code: "key_blocked", status: 403, meaning: "The gateway's owner blocked this key. Nothing was done.", todo: "Do not retry. Tell the organizer to contact the gateway's owner or use the console." },
+  { code: "organizer_key_not_accepted", status: 403, meaning: "The organizer's own key (ctk_) was sent. This gateway does not accept it from an AI (it is the key a person approves with). Nothing was done.", todo: "Do not ask for the organizer key again. Ask the organizer for the game's limited AI key (cta_) from their console, or tell them the step is done in their console." },
   { code: "wrong_state", status: 409, meaning: "The game is in a state where this step is not possible.", todo: "Read the game with game_status and follow allowed_next_actions." },
   { code: "rate_limited", status: 429, meaning: "Too many requests.", todo: "Wait retry_after_s seconds, then continue." },
   { code: "start_time_not_allowed", status: 409, meaning: "The start time is in the past or too far ahead.", todo: "Ask for another date and time." },

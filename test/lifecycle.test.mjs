@@ -3,7 +3,7 @@
 // new actions (clone_game, retire_team_member) and the negative cases: wrong role, skipped confirmation, paying, personal data.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { requireGame, startHarness, makeGateway, makeAccount, startAtIn, API, bundle, idem } from "./helpers.mjs";
+import { requireGame, startHarness, makeGateway, makeAccount, startAtIn, API, bundle, idem, personApproves } from "./helpers.mjs";
 import { ScriptedAgent, runLifecycle, paidGame } from "./agent.mjs";
 
 const g_ = bundle.registry.games.tambola;
@@ -23,7 +23,10 @@ before(async () => {
 });
 after(() => H?.stop());
 
-const person = (answers, confirm = async (p) => p) => ({ answers, ask: async (f, ask) => { throw new Error(`The person was asked "${ask}" for ${f} but has no answer`); }, confirm });
+let approverKey = null; // the person's own organizer key, set per test
+const person = (answers, confirm = async (p) => p, declines = false) => ({ declines, approve: async (path, decision) => { const r = await G.page("POST", path, { decision, key: approverKey }); return r; }, answers, ask: async (f, ask) => { throw new Error(`The person was asked "${ask}" for ${f} but has no answer`); }, confirm });
+/** The AI asks for the irreversible steps with the LIMITED key; the person approves with their own organizer key (the same key cannot do both). */
+const asksWithAiKey = (agent, acct) => { for (const a of ["erase_guest_data", "retire_team_member", "request_fresh_ai_key"]) agent.keyFor[a] = acct.aiKey; return agent; };
 const orgAnswers = () => ({
   name: "Annual Day Game", start_at: startAtIn(3 * HOUR), max_players: 100, calling_speed_seconds: 12, tickets: 1, rounds: 1,
   prizes: [{ house: "early5", place: 1, text: "Gift voucher worth Rs 500" }, { house: "full", place: 1, text: "Gift voucher worth Rs 1000" }],
@@ -47,8 +50,8 @@ const logOf = (agent, action) => agent.log.filter((l) => l.action === action);
 
 test("ORGANIZER lifecycle: key, team, games, clone, erase, retire, clean-up, with persons doing the human parts", async () => {
   await H.h("reset");
-  const acct = await makeAccount(H);
-  const org = new ScriptedAgent({ call: G.call, key: acct.orgKey, person: person(orgAnswers()), name: "ChatGPT" });
+  const acct = await makeAccount(H); approverKey = acct.orgKey; // the person's own key approves
+  const org = asksWithAiKey(new ScriptedAgent({ call: G.call, key: acct.orgKey, person: person(orgAnswers()), name: "ChatGPT" }), acct);
   const done = await runLifecycle("organizer_lifecycle", {
     agents: { organizer: org },
     answers: { 13: { start_at: null }, 15: (a) => ({ team_ref: a.results.team_overview.hosts[0].id }) },
@@ -64,9 +67,10 @@ test("ORGANIZER lifecycle: key, team, games, clone, erase, retire, clean-up, wit
   assert.ok(!clone.result.paid, "a clone is never paid");
   assert.deepEqual(clone.result.rewards, done.find((d) => d.action === "change_settings").result.rewards, "the prizes of the cancelled game are copied");
   assert.equal(clone.result.rewards.length, 2);
-  for (const a of ["cancel_game", "erase_guest_data", "retire_team_member"]) assert.ok(logOf(org, a).some((l) => l.asked_confirmation), `${a} asked the person to type the sentence first`);
+  assert.ok(logOf(org, "cancel_game").some((l) => l.asked_confirmation), "cancel_game asked the person to type the sentence first");
+  for (const a of ["erase_guest_data", "retire_team_member"]) assert.ok(logOf(org, a).some((l) => l.asked_approval), `${a} asked for the person's approval on the gateway page`);
   assert.equal(logOf(org, "create_game").filter((l) => l.asked_confirmation).length, 0, "creating a draft needs no sentence");
-  assert.ok(org.log.filter((l) => l.code && !l.asked_confirmation).length === 0, JSON.stringify(org.log.filter((l) => l.code)));
+  assert.ok(org.log.filter((l) => l.code && !l.asked_confirmation && !l.asked_approval).length === 0, JSON.stringify(org.log.filter((l) => l.code)));
   // the retired Host key stopped working at once
   const chk = await G.act(acct.hostKey, "check_key", {});
   assert.equal(chk.status, 401, "the retired host key is refused");
@@ -78,8 +82,8 @@ test("ORGANIZER lifecycle: key, team, games, clone, erase, retire, clean-up, wit
 
 test("GAME lifecycle: organizer, Host, a person and the system, from the first idea to erased data and a rerun", async () => {
   await H.h("reset");
-  const acct = await makeAccount(H);
-  const org = new ScriptedAgent({ call: G.call, key: acct.orgKey, person: person(orgAnswers()), name: "ChatGPT" });
+  const acct = await makeAccount(H); approverKey = acct.orgKey; // the person's own key approves
+  const org = asksWithAiKey(new ScriptedAgent({ call: G.call, key: acct.orgKey, person: person(orgAnswers()), name: "ChatGPT" }), acct);
   const host = new ScriptedAgent({ call: G.call, key: acct.hostKey, person: person(hostAnswers()), name: "Gemini" });
   let gameId;
   const done = await runLifecycle("game_lifecycle", {
@@ -117,13 +121,13 @@ test("GAME lifecycle: organizer, Host, a person and the system, from the first i
   assert.equal(org.last.say_to_host, undefined, "an organizer does not");
   assert.ok(host.last.lifecycle && ["live", "post_game", "ready"].includes(host.last.lifecycle.stage));
   assertFollowsStateMachine(done);
-  assert.ok(logOf(org, "create_payment_link").some((l) => l.asked_confirmation) && logOf(org, "erase_guest_data").some((l) => l.asked_confirmation));
-  assert.equal(org.log.filter((l) => l.code && !l.asked_confirmation).length, 0, JSON.stringify(org.log.filter((l) => l.code)));
+  assert.ok(logOf(org, "create_payment_link").some((l) => l.asked_confirmation) && logOf(org, "erase_guest_data").some((l) => l.asked_approval));
+  assert.equal(org.log.filter((l) => l.code && !l.asked_confirmation && !l.asked_approval).length, 0, JSON.stringify(org.log.filter((l) => l.code)));
 });
 
 test("HOST lifecycle: receive the key, open the game, check, run, finish, and the organizer retires the key", async () => {
   await H.h("reset");
-  const acct = await makeAccount(H);
+  const acct = await makeAccount(H); approverKey = acct.orgKey; // the person's own key approves
   const { gameId } = await paidGame({ H, call: G.call, key: acct.orgKey, startAtIn });
   const joined = await H.h("join", { eid: gameId, count: 3 }); canaries.push(...joined.joined);
   const host = new ScriptedAgent({ call: G.call, key: acct.hostKey, person: person(hostAnswers()), name: "Grok" });
@@ -135,11 +139,11 @@ test("HOST lifecycle: receive the key, open the game, check, run, finish, and th
       7: async () => { await H.h("clock", { advanceMs: 3 * HOUR + 10 * 60_000 }); }, // the game starts by itself
       end: async () => { await H.h("clock", { advanceMs: 2 * 24 * HOUR }); },
       retire: async () => { // the organizer's own AI retires the Host (a person types the sentence)
-        const o = new ScriptedAgent({ call: G.call, key: acct.orgKey, person: person({}), name: "ChatGPT" });
+        const o = asksWithAiKey(new ScriptedAgent({ call: G.call, key: acct.orgKey, person: person({}), name: "ChatGPT" }), acct);
         await o.runStep({ n: 0, action: "check_key" });
         await o.runStep({ n: 0, action: "team_overview" });
         await o.runStep({ n: 0, action: "retire_team_member" }, { answers: { team_ref: o.results.team_overview.hosts[0].id } });
-        assert.ok(logOf(o, "retire_team_member").some((l) => l.asked_confirmation));
+        assert.ok(logOf(o, "retire_team_member").some((l) => l.asked_approval));
         retired = true;
       },
     },
@@ -197,40 +201,40 @@ test("clone_game: a new draft with the same settings and prizes; payment, date a
   assert.equal((list.json.result.engagements ?? []).length, 0, "nothing was made for the other organizer");
 });
 
-test("retire_team_member: typed sentence first, then the key stops at once; wrong role, wrong sentence, wrong token and bad input are refused", async () => {
+test("retire_team_member: only a PERSON approves on the gateway page; the AI's own key cannot; wrong role and bad input are refused; the key stops at once", async () => {
   await H.h("reset");
   const acct = await makeAccount(H);
   const team = await read(acct.orgKey, "team_overview", {});
   const ref = team.json.result.hosts[0].id;
   assert.match(ref, /^[0-9a-f]{10}$/, "team_overview gives the id that retire needs");
   assert.ok(!JSON.stringify(team.json).includes("@"), "no e-mail address in the team answer");
-  // a host may not retire anybody
   const hostTry = await G.act(acct.hostKey, "retire_team_member", { team_ref: ref }, { headers: { "idempotency-key": idem() } });
   assert.equal(hostTry.status, 403); assert.equal(hostTry.json.error.code, "role_not_allowed");
-  // bad input: not a team id (an e-mail address is refused as personal data or as a bad value)
   const bad = await G.act(acct.orgKey, "retire_team_member", { team_ref: "host1@acme.example" }, { headers: { "idempotency-key": idem() } });
   assert.equal(bad.status, 400); assert.ok(["invalid_input", "personal_data_refused"].includes(bad.json.error.code));
-  // skipped confirmation
-  const first = await G.act(acct.orgKey, "retire_team_member", { team_ref: ref }, { headers: { "idempotency-key": idem() } });
-  assert.equal(first.status, 409); assert.equal(first.json.error.code, "confirmation_required");
-  assert.equal(first.json.error.details.confirm_phrase, `RETIRE TEAM MEMBER ${ref}`);
+  // the limited AI key may ASK; nothing happens until a person approves
+  const asked = await G.act(acct.aiKey, "retire_team_member", { team_ref: ref }, { headers: { "idempotency-key": idem() } });
+  assert.equal(asked.status, 409, asked.text); assert.equal(asked.json.error.code, "approval_required");
+  assert.ok(!/confirm_phrase|confirmation_token/.test(asked.text), "no typed sentence is offered for this step any more");
+  assert.match(asked.text, /cannot be undone/i);
   assert.equal((await G.act(acct.hostKey, "check_key", {})).status, 200, "nothing was retired yet");
-  const wrong = await G.act(acct.orgKey, "retire_team_member", { team_ref: ref, confirm: { phrase: "yes", token: first.json.error.details.confirmation_token } }, { headers: { "idempotency-key": idem() } });
-  assert.equal(wrong.status, 409);
-  const forged = await G.act(acct.orgKey, "retire_team_member", { team_ref: ref, confirm: { phrase: first.json.error.details.confirm_phrase, token: "0".repeat(40) } }, { headers: { "idempotency-key": idem() } });
-  assert.equal(forged.status, 409); assert.equal(forged.json.error.code, "confirmation_invalid");
+  // the typed sentence is not accepted whatever the caller sends
+  const forged = await G.act(acct.orgKey, "retire_team_member", { team_ref: ref, confirm: { phrase: `RETIRE TEAM MEMBER ${ref}`, token: "0".repeat(40) } }, { headers: { "idempotency-key": idem() } });
+  assert.equal(forged.json.error.code, "approval_required");
   assert.equal((await G.act(acct.hostKey, "check_key", {})).status, 200, "still not retired");
-  // the real thing
-  const ok = await G.act(acct.orgKey, "retire_team_member", { team_ref: ref, confirm: { phrase: first.json.error.details.confirm_phrase, token: first.json.error.details.confirmation_token } }, { headers: { "idempotency-key": idem() } });
-  assert.equal(ok.status, 200, ok.text); assert.equal(ok.json.result.revoked, 1);
+  // the page says who will be retired; the AI's own key cannot approve (same key); the person's can
+  const page = await G.page("GET", new URL(asked.json.error.details.approval_url).pathname);
+  assert.match(page.text, new RegExp(ref)); assert.match(page.text, /cannot be brought back/i);
+  await personApproves(G, asked, acct.orgKey);
   assert.equal((await G.act(acct.hostKey, "check_key", {})).status, 401, "the Host key stopped at once");
-  const again = await G.act(acct.orgKey, "retire_team_member", { team_ref: ref, confirm: { phrase: first.json.error.details.confirm_phrase, token: first.json.error.details.confirmation_token } }, { headers: { "idempotency-key": idem() } });
-  assert.ok(again.status >= 400 && !again.json.ok, "a retired member cannot be retired twice");
+  const again = await G.act(acct.aiKey, "retire_team_member", { team_ref: ref }, { headers: { "idempotency-key": idem() } });
+  if (again.json?.error?.code === "approval_required") { await personApproves(G, again, acct.orgKey); }
+  assert.equal((await G.act(acct.hostKey, "check_key", {})).status, 401, "a retired member stays retired");
 });
 
 test("NEGATIVE: wrong role. A Host key is refused for every organizer-only step; no action exists to pay, publish or settle", async () => {
   await H.h("reset");
-  const acct = await makeAccount(H);
+  const acct = await makeAccount(H); approverKey = acct.orgKey; // the person's own key approves
   const { gameId } = await paidGame({ H, call: G.call, key: acct.orgKey, startAtIn });
   const organizerOnly = g_.actions.filter((a) => !a.roles.includes("host")).map((a) => a.id);
   assert.ok(organizerOnly.includes("clone_game") && organizerOnly.includes("retire_team_member") && organizerOnly.includes("team_overview"));
@@ -249,7 +253,7 @@ test("NEGATIVE: wrong role. A Host key is refused for every organizer-only step;
 
 test("NEGATIVE: skipped confirmation. The person who declines stops the step; nothing happens without the typed sentence", async () => {
   await H.h("reset");
-  const acct = await makeAccount(H);
+  const acct = await makeAccount(H); approverKey = acct.orgKey; // the person's own key approves
   const org = new ScriptedAgent({ call: G.call, key: acct.orgKey, person: person(orgAnswers(), async () => null), name: "ChatGPT" });
   await org.runStep({ n: 1, action: "check_key" });
   await org.runStep({ n: 2, action: "create_game" });
@@ -259,16 +263,18 @@ test("NEGATIVE: skipped confirmation. The person who declines stops the step; no
   const s = await read(acct.orgKey, "game_status", { game_id: gameId });
   assert.equal(s.json.state, "draft", "the game was not cancelled");
   // erase and payment link need the sentence too
-  for (const id of ["cancel_game", "erase_guest_data", "create_payment_link"]) {
+  for (const id of ["cancel_game", "create_payment_link"]) {
     const r = await G.act(acct.orgKey, id, { game_id: gameId }, { headers: { "idempotency-key": idem() } });
     assert.equal(r.status, 409, id); assert.equal(r.json.error.code, "confirmation_required", id);
   }
+  const er = await G.act(acct.orgKey, "erase_guest_data", { game_id: gameId }, { headers: { "idempotency-key": idem() } });
+  assert.equal(er.status, 409); assert.equal(er.json.error.code, "approval_required", "erasing needs a person on the gateway page, not a sentence");
   assert.equal((await read(acct.orgKey, "game_status", { game_id: gameId })).json.state, "draft");
 });
 
 test("NEGATIVE: personal data. Names, numbers and e-mails are refused wherever they could go, and the guest list never rides along", async () => {
   await H.h("reset");
-  const acct = await makeAccount(H);
+  const acct = await makeAccount(H); approverKey = acct.orgKey; // the person's own key approves
   const { gameId } = await paidGame({ H, call: G.call, key: acct.orgKey, startAtIn });
   const k = () => ({ headers: { "idempotency-key": idem() } });
   const cases = [

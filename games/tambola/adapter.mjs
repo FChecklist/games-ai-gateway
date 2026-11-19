@@ -325,6 +325,7 @@ const adapter = {
       summary: "Permanently deletes every guest's name, number and technical record for this game. Winner records stay. This cannot be undone. Guest data is anyway erased by the system within 24 hours after the game ends.",
       calls: ["summary", "erase"], inputs: { properties: { game_id: GAME_ID }, required: ["game_id"] }, example: { game_id: "{{game_id}}" },
       confirm: { phrase: "ERASE GUEST DATA {game_id}", why: "Erasing cannot be undone." },
+      human_approval: { always: true, kind: "irreversible", words: "Permanently erase every guest's name, number and technical record for this game. Winner records stay. This cannot be undone." },
       output: { ok: true, erased: true }, idempotency: "required", enforce_states: ["ended", "cancelled", "did_not_start", "draft"], ai_forbidden_exception: "Owner decision: erase needs the person's explicit confirmation and only when the game is not running.",
     },
     {
@@ -344,6 +345,7 @@ const adapter = {
       inputs: { properties: { team_ref: { type: "string", pattern: "^[0-9a-f]{10}$", ask: "Which team member should be retired? (the member id from team_overview)" } }, required: ["team_ref"] },
       example: { team_ref: "0123456789" },
       confirm: { phrase: "RETIRE TEAM MEMBER {team_ref}", why: "A retired key stops working at once and cannot be brought back." },
+      human_approval: { always: true, kind: "irreversible", words: "Retire one Host or Co-host: their key stops working at once and cannot be brought back (a Co-host's name and number are erased). You add a new Host in the console." },
       output: { ok: true, revoked: true },
       idempotency: "required", ai_forbidden_exception: "Owner decision D13: the organizer's own key may retire a team member, only after the person's typed confirmation.",
     },
@@ -426,6 +428,7 @@ const adapter = {
       summary: "The game e-mails the organizer a new AI work key that works for 24 hours (a safer key than the organizer key: it cannot pay, cancel, erase or manage keys and the team). The key goes to the organizer's e-mail ONLY: the AI never sees it. The organizer pastes it into the conversation themself.",
       calls: ["ai_fresh"], inputs: { properties: {}, required: [] }, example: {},
       confirm: { phrase: "SEND ME A FRESH AI KEY", why: "The game makes a new key and e-mails it to the organizer. At most 5 fresh keys can be open at once." },
+      human_approval: { always: true, kind: "irreversible", words: "The game makes a new limited AI key (valid 24 hours) and e-mails it to you only. The AI never sees it. At most 5 fresh keys can be open at once." },
       output: { ok: true, sent: true, expiresMs: true },
       idempotency: "required", ai_forbidden_exception: "Owner decision D16: the organizer's own key may ask for a fresh, limited AI key to be e-mailed to the organizer. The key is never shown to the AI.",
       do_not: ["Never ask the organizer to read the new key aloud in a place others can see; it goes to their e-mail only.", "The new key is NOT shown by this API."],

@@ -199,7 +199,7 @@ test("THE PROTECTION IS REAL: take the human_approval flag away and the AI can c
   const stripped = JSON.parse(JSON.stringify(bundle)); // (the bundle is plain data)
   for (const a of stripped.registry.games.tambola.actions) delete a.human_approval;
   const { createGateway } = await import("../src/engine.mjs"); const { games } = await import("../src/games.mjs");
-  const gw = createGateway({ bundle: stripped, games, origins: { tambola: H.origin }, secret: "test-secret-test-secret-test-secret", approvals: new MemoryApprovalStore() });
+  const gw = createGateway({ bundle: stripped, games, origins: { tambola: H.origin }, secret: "test-secret-test-secret-test-secret", approvals: new MemoryApprovalStore(), controls: { accept_master_key: "1" } });
   const call = async (key, id, body, headers = {}) => { const r = await gw.handle(new Request(`http://gateway.test${API}/tambola/actions/${id}`, { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json", ...headers }, body: JSON.stringify(body) })); return { status: r.status, json: await r.json() }; };
   const G1 = makeGateway(H.origin, { limits: { per_key_minute: wide, write_minute: wide, per_ip_minute: wide } });
   const { gameId } = await paidGame({ H, call: G1.call, key: acct.orgKey, startAtIn, name: "Hole" });
@@ -212,12 +212,13 @@ test("THE PROTECTION IS REAL: take the human_approval flag away and the AI can c
   assert.equal((await status(G1, acct.orgKey, gameId)).state, "cancelled");
 });
 
-test("the registry marks exactly the two money steps, and the typed-sentence route cannot be brought back for them", () => {
+test("the registry marks exactly the two money steps and the three irreversible steps, and the typed-sentence route cannot be brought back for them", () => {
   const acts = bundle.registry.games.tambola.actions;
   const marked = acts.filter((a) => a.human_approval).map((a) => a.id).sort();
-  assert.deepEqual(marked, ["cancel_game", "reopen_game"]);
+  assert.deepEqual(marked, ["cancel_game", "erase_guest_data", "reopen_game", "request_fresh_ai_key", "retire_team_member"]);
+  for (const id of ["erase_guest_data", "retire_team_member", "request_fresh_ai_key"]) { const a = acts.find((x) => x.id === id); assert.equal(a.human_approval.always, true, id); assert.equal(a.human_approval.kind, "irreversible", id); }
   for (const a of acts.filter((x) => x.human_approval)) {
-    assert.ok(a.confirm && a.idempotency === "required" && a.enforce_states, `${a.id} keeps its safety checks`);
+    assert.ok(a.confirm && a.idempotency === "required" && (a.enforce_states || !a.inputs.properties.game_id), `${a.id} keeps its safety checks`);
     assert.ok(a.human_approval.always || a.human_approval.when_paid, `${a.id} says when approval applies`);
     assert.ok(a.human_approval.words.length > 30, `${a.id} says in plain words what the person approves`);
   }

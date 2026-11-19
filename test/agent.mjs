@@ -10,7 +10,7 @@ export class Stuck extends Error {}
 
 export class ScriptedAgent {
   constructor({ call, key, person, name = "ScriptAI" }) {
-    this.call = call; this.key = key; this.person = person; this.name = name;
+    this.call = call; this.key = key; this.keyFor = {}; /* keyFor[action]: another key for that one step */ this.person = person; this.name = name;
     this.offered = new Set([API, "/openapi.json", "/ai", "/llms.txt"]); // entry points a human gives the AI
     this.last = null; this.log = []; this.asked = []; this.said = []; this.memory = {}; this.results = {};
   }
@@ -49,7 +49,7 @@ export class ScriptedAgent {
     Object.assign(input, extra);
     const headers = {};
     if (link.idempotency_key?.required) headers["idempotency-key"] = link.idempotency_key.suggested;
-    const send = (body) => this.call(link.method, link.endpoint, { key: this.key, agent: this.name, headers, ...(link.method === "GET" ? { query: input } : { body }) });
+    const send = (body) => this.call(link.method, link.endpoint, { key: this.keyFor[link.action] ?? this.key, agent: this.name, headers, ...(link.method === "GET" ? { query: input } : { body }) });
     let res = await send(input);
     this.absorb(res);
     if (res.json?.error?.code === "confirmation_required") {
@@ -60,6 +60,16 @@ export class ScriptedAgent {
       if (typed == null) { this.record(link, res, { person_declined: true }); return res; }
       res = await send({ ...input, confirm: { phrase: typed, token: d.confirmation_token } });
       this.absorb(res);
+    }
+    // a step only a PERSON may approve (money, erase, retire, fresh key): the person opens the gateway page and presses Approve with their own key (person.approve), or declines
+    if (res.json?.error?.code === "approval_required" && typeof this.person.approve === "function") {
+      const d = res.json.error.details; const path = new URL(d.approval_url).pathname;
+      this.record(link, res, { asked_approval: true });
+      this.asked.push({ field: "approval", ask: path });
+      await this.person.approve(path, this.person.declines ? "decline" : "approve");
+      const st = await this.call("GET", d.status_path, { key: this.keyFor[link.action] ?? this.key, agent: this.name });
+      if (st.json?.approval?.status === "done") res = { status: 200, json: { ok: true, approved_by_person: true, action: link.action, state: this.last?.state }, text: "{}", headers: res.headers };
+      else { this.record(link, res, { person_declined: true }); return res; }
     }
     this.record(link, res);
     return res;

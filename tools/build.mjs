@@ -88,7 +88,7 @@ export function buildRegistry({ adapter, content, lifecycle = lifecycleDefault, 
     if (a.confirm) a.confirm = resolve(a.confirm, vars, `action ${a.id}.confirm`);
     a.idempotency = a.idempotency ?? "none";
     if (a.human_approval) {
-      if (!a.confirm || a.idempotency !== "required" || !a.roles.includes("organizer") || !a.enforce_states || !(a.human_approval.always || a.human_approval.when_paid) || typeof a.human_approval.words !== "string") fail(`action ${a.id}: human_approval needs confirm, an Idempotency-Key, the organizer role, enforce_states, always or when_paid, and the words the person reads.`);
+      if (!a.confirm || a.idempotency !== "required" || !a.roles.includes("organizer") || (a.inputs?.properties?.game_id && !a.enforce_states) || !(a.human_approval.always || a.human_approval.when_paid) || typeof a.human_approval.words !== "string") fail(`action ${a.id}: human_approval needs confirm, an Idempotency-Key, the organizer role, enforce_states, always or when_paid, and the words the person reads.`);
     }
     a.do_not = a.do_not ?? [];
     a.game_calls = a.calls.map((c) => ({ call: c, method: routes[c]?.method, path: routes[c]?.path }));

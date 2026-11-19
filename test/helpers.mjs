@@ -37,9 +37,11 @@ export async function startHarness() {
 }
 
 /** A gateway wired to the harness. `now` lets a test move the gateway's own clock (confirmation expiry). */
-export function makeGateway(origin, { audit = () => {}, clock, limits, fetchImpl, controls, hub, approvals = new MemoryApprovalStore({ clock }) } = {}) {
+export function makeGateway(origin, { audit = () => {}, clock, limits, fetchImpl, controls, hub, acceptMaster = true, approvals = new MemoryApprovalStore({ clock }) } = {}) {
+  // Most walks use the organizer key for convenience, so the owner's refusal of it (Q2) is OFF here; test/limited-key-only.test.mjs runs with it ON (acceptMaster: false).
+  const withMaster = (c) => (typeof c === "function" ? () => ({ ...(acceptMaster ? { accept_master_key: "1" } : {}), ...c() }) : { ...(acceptMaster ? { accept_master_key: "1" } : {}), ...(c ?? {}) });
   const b = limits ? { ...bundle, registry: { ...bundle.registry, limits: { ...bundle.registry.limits, ...limits } } } : bundle;
-  const gw = createGateway({ ...(fetchImpl ? { fetchImpl } : {}), bundle: b, games, origins: { tambola: origin }, secret: "test-secret-test-secret-test-secret", audit, clock, approvals, ...(controls ? { controls } : {}), ...(hub ? { hub } : {}) });
+  const gw = createGateway({ ...(fetchImpl ? { fetchImpl } : {}), bundle: b, games, origins: { tambola: origin }, secret: "test-secret-test-secret-test-secret", audit, clock, approvals, controls: withMaster(controls), ...(hub ? { hub } : {}) });
   /** The approval page, as a person's browser would use it: GET to look, POST a form to answer. */
   const page = async (method, path, form) => {
     const r = await gw.handle(new Request("http://gateway.test" + path, { method, headers: form ? { "content-type": "application/x-www-form-urlencoded" } : {}, body: form ? new URLSearchParams(form).toString() : undefined }));
@@ -65,3 +67,9 @@ export async function makeAccount(harness) {
 }
 export const startAtIn = (ms) => new Date(Date.now() + ms).toISOString().replace("Z", "+00:00");
 export const readGenerated = (f) => readFileSync(resolve(ROOT, "generated", f), "utf8");
+
+/** A person presses Approve (or Decline) on the gateway page for a step an AI asked for. `asked` is the answer that said approval_required. */
+export async function personApproves(gw, asked, personKey, decision = "approve") {
+  const url = new URL(asked.json.error.details.approval_url).pathname;
+  return gw.page("POST", url, { decision, key: personKey });
+}
