@@ -88,3 +88,19 @@ Output: `api-spend/outputs/2026-11-191800-audit-gateway-be7e4da-r2.md` (marketin
 | 4, 5, 8, 9, 15, 16 (L) | True, low (lock-out needs the 128-bit approval id; IP header trust is only a risk off Cloudflare; CORS `*` with bearer keys; the personal-data check may refuse digit-heavy text; the model could not see the test run) | none now |
 
 Round 1 and round 2 together: no High finding; two Medium findings that are open owner decisions, not defects introduced by the retarget. I stopped after two rounds because a third would return the same two items until the owner decides.
+
+## 7. After round 3: what was fixed, and why there is still no PASS
+
+Round 3 (`api-spend/outputs/2026-11-191817-audit-gateway-be7e4da-r3.md`, USD 0.18) again has no PASS: two Medium findings (same as round 2) and one go-live item. Nothing High.
+
+Fixed in code with tests (all 168 tests pass; the status-source and forwarded-address changes have new tests):
+- A status source that throws is treated as unreadable (changes refused, no Approve button) instead of an unhandled error (round 1 #3). `test/hub-approval.test.mjs`, `test/hub.test.mjs`.
+- The caller's address for the rate limit is the Cloudflare header only; `X-Forwarded-For` counts only when the owner sets `TRUST_FORWARDED=1` (round 2 #8). `test/forwarded-ip.test.mjs`.
+- Deploy note and the stray text "c.be7e4da" in the adapter corrected; deploy note names the live commit.
+
+Not fixable by the builder (owner decisions already open in `docs/AUDIT-2026-11-14.md` as F02 residual and D7):
+1. **Typed-sentence steps (payment link, erase guest data, retire team member, fresh AI key, host-calling).** All five are closed to the limited AI key (`cta_`); they can only be done with the organizer key (`ctk_`), and a person who gives the AI that key lets it type the sentence. Moving all five to the approval page is one adapter line each, but then an AI using the person's only `ctk_` cannot make a payment link without a second key or the console, which changes the main organizer playbook. Option B: leave as is and say so to the owner.
+2. **D7: accept only `cta_` in the gateway.** The limited key cannot make a payment link, so the main playbook would stop working; this needs the game to give the limited key that right, or the owner to accept the risk.
+3. **Shared approval store** (go-live item, not a defect): until deployed the two money steps answer `approval_unavailable`.
+
+A PASS would need decision 1 or 2 from the owner (or an owner statement that the residual risk is accepted); I did not word the audit prompt to hide them.

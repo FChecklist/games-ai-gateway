@@ -24,6 +24,8 @@ class Refusal extends Error {
 }
 
 export function createGateway({ bundle, games, origins, fetchImpl = fetch, secret = randomId() + randomId(), clock = () => Date.now(), audit = () => {}, activity = new MemoryActivityStore({ clock }), version = "0.1.0", timeoutMs = 15000, approvals = null, controls = () => ({}), hub = null }) {
+  const clientIp = (request) => request.headers.get("cf-connecting-ip") ?? (ctl().trust_forwarded ? request.headers.get("x-forwarded-for") : null) ?? "local";
+  const hubStatus = async () => { try { return await hub.get(); } catch { return null; } }; // a status source that throws counts as unreadable: changes are refused (fail closed), never an unhandled error
   const ctl = () => normalizeControls(typeof controls === "function" ? controls() : controls); // read on every request: the switch works at once
   const reg = bundle.registry;
   const keyLimiter = new RateLimiter({ key_minute: reg.limits.per_key_minute, write_minute: reg.limits.write_minute }, clock);
@@ -220,7 +222,7 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
     if (c.mode === "read_only" && action.kind !== "read") throw new Refusal("gateway_read_only", PAUSE_TEXT.read_only, { status: 503, details: { mode: "read_only" }, recovery: ["Do not retry.", "You may still look at things (reads work)."] });
     // ---- the Hub's off-switch (hub = a reader of the Hub's status.json; null only where nobody wired one, as in tests). It fails closed: an unreadable file refuses every change.
     if (hub) {
-      const d = hubDecide(await hub.get(), { product: gameId, action: actionId, kind: action.kind });
+      const d = hubDecide(await hubStatus(), { product: gameId, action: actionId, kind: action.kind });
       if (!d.allowed) throw new Refusal("hub_refused", `${d.message} The Hub (the shared status page) says so. Do not retry; tell the organizer to use their console.`, { status: 503, details: { source: "hub", hub_code: d.code }, recovery: ["Do not retry.", "Tell the organizer to use their console.", d.code === "hub_read_only" || d.code === "hub_status_unreadable" ? "You may still look at things (reads work)." : "Other products or steps may still work."] });
     }
     if (c.disabled_actions.has(actionId)) throw new Refusal("action_disabled", `The step '${actionId}' has been switched off by the gateway's owner. Nothing was done. Tell the organizer to do it in their console. Do not retry.`, { status: 503, details: { action: actionId }, recovery: ["Do not retry.", "Other steps may still work."] });
@@ -230,7 +232,7 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
 
     await authenticate(ctx, request);
     if (c.blocked_key_ids.has(ctx.keyId)) throw new Refusal("key_blocked", "This key has been blocked by the gateway's owner. Nothing was done. Tell the organizer to contact the owner of the gateway, or use the console.", { status: 403, recovery: ["Do not retry."] });
-    const ip = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for") ?? "local";
+    const ip = clientIp(request);
     const lim = ipLimiter.take(await hmac(secret, "ip|" + ip), action.kind) ?? keyLimiter.take(ctx.keyId, action.kind);
     if (lim) { const e = new Refusal("rate_limited", `Too many requests. Wait ${lim.retry_after_s} seconds, then continue.`, { status: 429, retryable: true, recovery: [`Wait ${lim.retry_after_s} seconds before the next call.`] }); e.retry_after_s = lim.retry_after_s; throw e; }
 
@@ -347,7 +349,7 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
   const pageFor = (rec, message = null) => { const s = approvals.status(rec); return htmlPage({ title: "Approve a step", body: approvalPage({ words: wordsFor(rec), state: s, message: message ?? (s === "pending" ? null : STATE_NOTE[s]?.(rec) ?? null), assistant: rec.agent !== "unknown" ? rec.agent : "" }) }); };
 
   /** The Hub's answer for a step that is waiting for a person (every approval is a change). null when allowed or when nobody wired a Hub. */
-  const hubBlocks = async (rec) => { if (!hub) return null; const d = hubDecide(await hub.get(), { product: rec.game, action: rec.action, kind: "write" }); return d.allowed ? null : d; };
+  const hubBlocks = async (rec) => { if (!hub) return null; const d = hubDecide(await hubStatus(), { product: rec.game, action: rec.action, kind: "write" }); return d.allowed ? null : d; };
   const HUB_STOPPED = "The Hub has switched this off, so it cannot be carried out now. Nothing was done. Use your console, or press Do not approve.";
   async function approvalPageHandler(request, id) {
     const rec = approvals?.get(id);
@@ -358,7 +360,7 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
       return pageFor(rec);
     }
     if (request.method !== "POST") throw new Refusal("method_not_allowed", "Use GET to look at the page and POST to answer it.", { status: 405 });
-    const ip = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for") ?? "local";
+    const ip = clientIp(request);
     if (ipLimiter.take(await hmac(secret, "ip|" + ip), "write")) return htmlPage({ status: 429, title: "Slow down", body: `<h1>Slow down</h1><div class="box warn">Too many tries from this address. Wait a minute.</div>` });
     const raw = (await request.text()).slice(0, 2000);
     const form = new URLSearchParams(raw);
@@ -410,7 +412,7 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
 
   /** The phone page or the picture of a screen: the address itself carries the signed text (nothing is stored). */
   async function pageHandler(request, token, svg) {
-    const ip = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for") ?? "local";
+    const ip = clientIp(request);
     if (ipLimiter.take(await hmac(secret, "ip|" + ip), "read")) return new Response("Too many requests. Wait a minute.", { status: 429, headers: { "retry-after": "60", "cache-control": "no-store" } });
     const r = await readPageToken(secret, token, clock());
     if (r.error === "expired") return expiredPage();

@@ -57,3 +57,16 @@ test("the Hub check is in the code in all three places of the approval page", as
   const s = readFileSync(new URL("../src/engine.mjs", import.meta.url), "utf8");
   assert.ok((s.match(/hubBlocks\(rec\)/g) ?? []).length >= 3, "the page, the Approve press and the moment before the step all ask the Hub");
 });
+
+test("AUDIT r1 #3: a status source that THROWS counts as unreadable: the approval page offers no Approve button and a write is refused (fail closed, no unhandled error)", async () => {
+  const hub = hubBox(); const t = await setup("Hub Throws", hub);
+  hub.st = () => { throw new Error("the status file source blew up"); };
+  const shown = await t.G.page("GET", t.url);
+  assert.equal(shown.status, 200); assert.doesNotMatch(shown.text, /<form|name="key"|value="approve"/); 
+  const pressed = await t.G.page("POST", t.url, { decision: "approve", key: t.acct.orgKey });
+  assert.doesNotMatch(pressed.text, /has been cancelled/i);
+  hub.st = status(); assert.equal(await t.state(), "scheduled", "nothing was cancelled while the status could not be read");
+  hub.st = () => { throw new Error("again"); };
+  const w = await t.G.act(t.acct.orgKey, "announce", { game_id: t.gameId, message: "hello" }, { headers: { "idempotency-key": idem() } });
+  assert.equal(w.status, 503); assert.equal(w.json.error.code, "hub_refused");
+});

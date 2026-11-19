@@ -129,7 +129,9 @@ test("the Cloudflare worker asks the Hub's default address and refuses when it s
 });
 test("the Node dev server and the worker both pass the Hub reader to the gateway", () => {
   for (const f of ["../src/worker.mjs", "../src/node-server.mjs"]) { const s = readFileSync(new URL(f, import.meta.url), "utf8"); assert.match(s, /hubFromEnv/, f); assert.match(s, /hub: hubFromEnv(Live)?\(/, f); }
-  assert.match(readFileSync(new URL("../src/engine.mjs", import.meta.url), "utf8"), /hubDecide\(await hub\.get\(\)/);
+  const eng = readFileSync(new URL("../src/engine.mjs", import.meta.url), "utf8");
+  assert.match(eng, /hubDecide\(await hubStatus\(\)/); // the Hub is asked before every action
+  assert.match(eng, /const hubStatus = async \(\) => \{ try \{ return await hub\.get\(\); \} catch \{ return null; \} \}/); // a source that throws counts as unreadable (fail closed)
 });
 
 // ---- audit round 2: G2 (text from the status file never reaches the AI) and G3 (https only, no redirect, size cap, address read on every request) ----

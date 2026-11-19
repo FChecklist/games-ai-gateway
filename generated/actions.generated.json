@@ -5882,7 +5882,7 @@
             "/^/api/z/([A-Za-z0-9_-]{4,40})/(join|logo|rehearsals|rehearsal|rehearsalclose|gamelog|changes|claims|bogey|settle|results|info|participants|erase|discard|reuse|roster|settings|publish|summary|announce|unbind|seats|names|mark|won|over|invites|life|vote|confirm|prizes|prizegiven|myprizes|reportlink|person|forget|cohost|cancel-preview|cancel|reopen|clone|leave|datareq|checkin|checkins|presence|who|override)$/": "engagement actions (classified one by one below)",
             "/^/api/z/([A-Za-z0-9_-]{4,40})/(people|waiting|me)((?:/[A-Za-z0-9_-]+){0,2})$/": "engagement actions (classified one by one below)",
             "/^/api/z/([A-Za-z0-9_-]{4,40})/paylink$/": "used",
-            "/^/api/z/([A-Za-z0-9_-]{4,40})/publish$/": "publishing a game: seen at the game's c.be7e4da only as the one route a Help Desk approval key may call (a person's one-tap approval page); publishing and paying stay with a person, the AI offers a payment link instead",
+            "/^/api/z/([A-Za-z0-9_-]{4,40})/publish$/": "publishing a game: seen in the game at be7e4da only as the one route a Help Desk approval key may call (a person's one-tap approval page); publishing and paying stay with a person, the AI offers a payment link instead",
             "/^/api/z/suggestions/(\\d+)/(vote|status)$/": "suggestion board: later"
           },
           "engagement_actions": {
