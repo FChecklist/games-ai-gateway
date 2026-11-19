@@ -113,10 +113,12 @@ test("a person can say no; a stranger's key cannot approve someone else's game; 
   const r1 = await ask(G, acct.aiKey, "cancel_game", { game_id: gameId });
   const same = await ask(G, acct.aiKey, "cancel_game", { game_id: gameId });
   assert.equal(same.json.error.details.approval_id, r1.json.error.details.approval_id, "asking again for the same thing gives the same request");
-  // a stranger's organizer key: the game does not know this game for them, so it fails and nothing changes
-  await approve(G, r1, stranger.orgKey);
-  assert.equal((await approvalOf(G, acct.aiKey, r1)).json.approval.status, "failed");
+  // a stranger's organizer key: the game does not know this game for them, so nothing changes, the request stays open for the right person, and the try is counted
+  const strangerTry = await approve(G, r1, stranger.orgKey);
+  assert.match(strangerTry.text, /does not belong to the organizer of this game/i);
+  assert.equal((await approvalOf(G, acct.aiKey, r1)).json.approval.status, "pending");
   assert.equal((await status(G, acct.orgKey, gameId)).state, "scheduled");
+  await approve(G, r1, null, "decline"); // the person closes the first request
   // no
   const r2 = await ask(G, acct.aiKey, "cancel_game", { game_id: gameId });
   assert.notEqual(r2.json.error.details.approval_id, r1.json.error.details.approval_id);
@@ -241,4 +243,24 @@ test("the approval store: ids are random, requests expire, an asker has at most 
   assert.equal(s.status(a), "pending"); t += 10 * 60_000 + 1; assert.equal(s.status(a), "expired");
   assert.ok(s.open({ keyId: "k1", action: "cancel_game", game: "tambola", gameId: "G6", inputHash: "h6", input: {} }), "expired requests no longer count");
   assert.equal(s.get("ap_nope"), null); assert.equal(s.get("../../etc"), null);
+});
+
+test("a short outage of the game while a person presses Approve does not burn the request: nothing is done and it can be pressed again (audit r5 #3)", async (t) => {
+  if (!H) return t.skip("game source not available");
+  await H.h("reset");
+  const acct = await makeAccount(H);
+  let down = false;
+  const fetchImpl = async (input, init) => { const u = new URL(typeof input === "string" ? input : input.url); if (down && u.pathname === "/api/whoami" && /^ctk_/.test(new Headers(init?.headers).get("x-organizer") ?? "")) throw new Error("network down"); return fetch(input, init); };
+  const S = makeGateway(H.origin, { fetchImpl, limits: { per_key_minute: wide, write_minute: wide, per_ip_minute: wide } });
+  const { gameId } = await paidGame({ H, call: S.call, key: acct.orgKey, startAtIn, name: "Outage" });
+  const r = await ask(S, acct.aiKey, "cancel_game", { game_id: gameId });
+  assert.equal(r.json.error.code, "approval_required");
+  down = true;
+  const first = await approve(S, r, acct.orgKey);
+  assert.match(first.text, /could not be reached/i);
+  assert.equal((await approvalOf(S, acct.aiKey, r)).json.approval.status, "pending", "still open");
+  assert.equal((await status(S, acct.orgKey, gameId)).state, "scheduled", "nothing was done");
+  down = false;
+  await approve(S, r, acct.orgKey);
+  assert.equal((await approvalOf(S, acct.aiKey, r)).json.approval.status, "done");
 });

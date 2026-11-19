@@ -381,10 +381,13 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
     const ctx = { requestId: randomId(), agent: rec.agent, game: rec.game, key, keyId, role: "organizer", keyKind: "master", roleHeaders: reg.games[rec.game].credentials.organizer.extra_headers, actionId: rec.action, action: actionById(rec.game, rec.action), game_id: rec.gameId, internalCalls: new Set(["summary", "life"]) };
     let outcome;
     try {
-      const who = await gameFetch(ctx, rec.game, "GET", "/api/whoami", {});
+      let who; // the game could not be reached: nothing was done and the request stays open, so a short outage does not burn it
+      try { who = await gameFetch(ctx, rec.game, "GET", "/api/whoami", {}); } catch (e) { rec.status = "pending"; if (e instanceof Refusal && /unreachable|timeout/i.test(e.code ?? "")) return pageFor(rec, "The game could not be reached just now. Nothing was done. Try again in a minute."); throw e; }
       if (who.status !== 200 || who.json?.kind !== "master") { rec.status = "pending"; return bad(who.status === 200 ? "This key is not an organizer key. Only an organizer key can approve." : "The game does not know this key. Check it in your console."); }
       const io = makeIo(ctx, ctx.action, rec.game);
       const pre = rec.gameId ? await stateOf(ctx, rec.game, rec.gameId, io) : null;
+      // this key cannot see the game at all: it is not the key of the game's organizer. The request stays open for the right person (and the try counts).
+      if (pre && pre.state === "no_game") { rec.status = "pending"; return bad("This organizer key does not belong to the organizer of this game, so it cannot approve this step. Use your own organizer key, the one for this game. Nothing was done."); }
       if (pre && !ctx.action.enforce_states.includes(pre.state)) throw new Refusal("wrong_state", `The game is now '${pre.state}', so this step is no longer possible. Nothing was changed.`, { status: 409 });
       if (await hubBlocks(rec)) throw new Refusal("hub_refused", HUB_STOPPED, { status: 503 }); // asked again IMMEDIATELY before the step runs (audit G1)
       const out = await games[rec.game].runners[rec.action](rec.input, io, { activity, keyId });
