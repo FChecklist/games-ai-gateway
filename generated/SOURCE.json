@@ -1,9 +1,9 @@
 {
   "game": "tambola",
   "path_note": "checkout used when generating",
-  "commit": "be7e4da",
-  "commit_date": "2026-11-16",
-  "subject": "Merge pull request #20 from FChecklist/boss16/stack-3b-v2-noterms",
-  "branch": "",
+  "commit": "4a646c8",
+  "commit_date": "2026-11-20",
+  "subject": "The organizer's limited AI key (cta_) may make the pay link (owner ruling, 20 Nov 2026)",
+  "branch": "feat/cta-paylink-2026-11-20",
   "uncommitted_changes": false
 }

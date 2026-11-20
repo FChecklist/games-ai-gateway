@@ -30,7 +30,7 @@
     "points": [
       "BEFORE the game starts the AI does all the work for the organizer or host, except payment: create, settings, invites, announcements, status, clone and so on, within the routes the game already has.",
       "LIVE actions (start the game, pause, resume, stop, next number, draw now, approving or deciding a claim) are never pressed by the AI. The AI gives the organizer or host the exact page address (the game's own organizer or host page) and says in one plain sentence what to press and when. For a game run by the clock (Corporate Tambola) there is no button to press: the AI says so honestly and gives the live game page to watch. It never invents a button.",
-      "PAYMENT: the AI never pays. For now the organizer makes and shares the payment link in their own console: the limited AI key, the only organizer-side key this gateway accepts from an AI, cannot make it. (If the game later lets that key do it, the AI may make and share the link after the person's typed confirmation.) A person pays on the game's own payment page. Payment never goes through the home site.",
+      "PAYMENT: the AI never pays. The limited AI key may make ONE payment link and prepare the message that shares it, after the organizer's typed confirmation (a new link cancels the old one); the AI never opens the link and never pays. A person pays on the game's own payment page. Payment never goes through the home site.",
       "HUMAN-ONLY steps: the AI stops and hands over at publishing consent, at confirming a new Host's e-mail and mobile, and at anything that involves paying."
     ]
   },
@@ -846,12 +846,13 @@
             "start": "const plm = p.match(",
             "back": 1
           },
-          "fingerprint": "ce7d7233902aa5f7",
-          "lines": 16,
+          "fingerprint": "c560a1c0c0931b27",
+          "lines": 17,
           "auth": [
             "deny(a)",
             "kind is ai",
             "kind is cohost",
+            "kind is not ai",
             "kind is not cohost",
             "kind is not host",
             "kind is not master",
@@ -864,7 +865,8 @@
             409
           ],
           "errors": [
-            "A pay link is for people to make themselves. It is not available through an AI link. Ask the owner to make it in the console (Check, publish and pay).",
+            "A Help Desk helper's key cannot make a pay link. The organizer makes it.",
+            "A game key (ctg_) cannot make a pay link. The organizer's own AI key (cta_) or the organizer makes it.",
             "No such engagement.",
             "That many participants needs a custom arrangement. Please write to us.",
             "This game is already paid for.",
@@ -879,7 +881,7 @@
             "organizer": 200,
             "host_link": 403,
             "host_console": 200,
-            "game_ai_key": 403,
+            "game_ai_key": 200,
             "other_organizer": 404
           }
         },
@@ -2733,7 +2735,7 @@
             "draft",
             "awaiting_payment"
           ],
-          "ai_forbidden_exception": "Owner decision D2: making the payment link is a step of the organizer's own key (accepted from an AI only when the owner sets ACCEPT_ORGANIZER_KEY=1) and of the limited key once the game allows it; by default it is a console step. The AI never pays.",
+          "ai_forbidden_exception": "Owner decision D2 (2026-11-20): the organizer's limited AI key (cta_) may make the payment link, after the organizer's typed confirmation. The link pays nothing; a person opens it and pays. The AI never pays.",
           "do_not": [],
           "game_calls": [
             {
@@ -2748,7 +2750,7 @@
             }
           ],
           "proves_game_owner": true,
-          "ai_key": false,
+          "ai_key": true,
           "card": {
             "action": "create_payment_link",
             "title": "Create the payment link",
@@ -2773,7 +2775,7 @@
               "who": [
                 "organizer"
               ],
-              "limited_ai_key": "no"
+              "limited_ai_key": "yes"
             },
             "why": "So a person (for example the finance team) can pay for the game on the payment page. The AI never pays.",
             "when": {
@@ -2786,7 +2788,7 @@
             "cannot": [
               "Cannot pay, and cannot take any card or bank detail.",
               "Cannot send the link to anyone: the organizer sends it.",
-              "Not available to the game's limited AI key.",
+              "Cannot open the link: a person opens it and pays.",
               "A Host key cannot do this.",
               "The AI never pays and never presses a live game button."
             ],
@@ -2846,8 +2848,7 @@
             }
           ],
           "proves_game_owner": true,
-          "ai_key": false,
-          "ai_key_note": "the game would allow it, the gateway never offers it to an AI key",
+          "ai_key": true,
           "card": {
             "action": "share_payment_link",
             "title": "Prepare a message that shares the payment link",
@@ -2878,7 +2879,7 @@
               "who": [
                 "organizer"
               ],
-              "limited_ai_key": "no"
+              "limited_ai_key": "yes"
             },
             "why": "So the organizer has a ready message with the game name, price and link to copy and send themself.",
             "when": {
@@ -5726,7 +5727,7 @@
         }
       ],
       "do_not": [
-        "AI HAND-OVER RULE (fixed by the owner). Before the game starts the AI does all the work for the organizer or host, except payment: create, settings, invites, announcements, status and the rest. Live steps (start the game, pause, resume, stop, next number, draw now, approving or deciding a claim) are NEVER pressed by the AI: it gives the person the game's own page address and says in one plain sentence what to press and when (call live_handover). A game run by the clock has no such button, and the AI says so honestly and gives the live game page to watch. The AI never pays: the organizer makes and shares the game's own payment link in their console (the limited AI key cannot), and a person pays on the game's own payment page, never anywhere else. Publishing consent and confirming a new Host's e-mail and mobile are human steps: the AI stops and hands over.",
+        "AI HAND-OVER RULE (fixed by the owner). Before the game starts the AI does all the work for the organizer or host, except payment: create, settings, invites, announcements, status and the rest. Live steps (start the game, pause, resume, stop, next number, draw now, approving or deciding a claim) are NEVER pressed by the AI: it gives the person the game's own page address and says in one plain sentence what to press and when (call live_handover). A game run by the clock has no such button, and the AI says so honestly and gives the live game page to watch. The AI never pays: it may make and prepare the game's own payment link (after the organizer's typed confirmation), and a person pays on the game's own payment page, never anywhere else. Publishing consent and confirming a new Host's e-mail and mobile are human steps: the AI stops and hands over.",
         "Never pay for anything, never try to, and never ask the organizer to give you card, bank or UPI details. Payment is a human act on the payment page.",
         "Never put guests' names, mobile numbers, e-mails, employee or other ID numbers into any field. This API has no field for them. If the organizer offers them, say: please load guests in your own console.",
         "Never choose, change, promise or predict winners, numbers or tickets. The numbers come from public random values and the software checks every claim; the AI cannot change either. Only a person (the organizer or a Host, in their own console) can change who receives a prize.",
@@ -6742,7 +6743,7 @@
               "title": "Check which key this is",
               "action": "check_key",
               "ask": [],
-              "say": "Look at key_kind and limited. 'ai' means the game's own limited AI key (cta_): it cannot pay, make a payment link, cancel, erase, copy, reopen, or handle keys and the team.",
+              "say": "Look at key_kind and limited. 'ai' means the game's own limited AI key (cta_): it cannot pay, cancel, erase, copy, reopen, or handle keys and the team.",
               "expect": "role = organizer, key_kind = master or ai.",
               "on_error": [],
               "do_not": []
@@ -10066,7 +10067,7 @@
           },
           "D7": {
             "kind": "done",
-            "title": "A master key given to an AI is powerful: DECIDED (owner, 2026-11-20): this gateway refuses the organizer key (ctk_) from AIs by default and accepts only the limited AI key (cta_) and Host keys, so cancel, copy, reopen, the payment link and the key and team steps are done by the organizer in the console unless the game lets the limited key do them. A setting (ACCEPT_ORGANIZER_KEY=1) turns the old behaviour back on",
+            "title": "A master key given to an AI is powerful: DECIDED (owner, 2026-11-20): this gateway refuses the organizer key (ctk_) from AIs by default and accepts only the limited AI key (cta_) and Host keys, so cancel, copy, reopen and the key and team steps are done by the organizer in the console. The limited key may make the payment link (game commit 4a646c8, owner ruling 2026-11-20). A setting (ACCEPT_ORGANIZER_KEY=1) turns the old behaviour back on",
             "question": "Keep the refusal, or accept the organizer key again?"
           },
           "D8": {
@@ -10091,7 +10092,7 @@
           },
           "D16": {
             "kind": "done",
-            "title": "The gateway accepts the game's own limited AI key (cta_). It is the organizer role without payment links, cancel, erase, clone, reopen, keys and team steps. The organizer key can ask the game to e-mail a fresh 24-hour AI key to the organizer (a person approves on a gateway page); the key is never shown to the AI",
+            "title": "The gateway accepts the game's own limited AI key (cta_). It is the organizer role with the payment link (typed confirmation) but without cancel, erase, clone, reopen, keys and team steps. The organizer key can ask the game to e-mail a fresh 24-hour AI key to the organizer (a person approves on a gateway page); the key is never shown to the AI",
             "question": "Decided with D7: only the limited key is accepted from an AI by default."
           },
           "D17": {

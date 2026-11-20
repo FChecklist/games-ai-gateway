@@ -121,7 +121,7 @@ export function buildRegistry({ adapter, content, lifecycle = lifecycleDefault, 
     a.proves_game_owner = a.calls.some((c) => { const o = routes[c]?.observed_access?.other_organizer; return o === 401 || o === 403 || o === 404; });
     a.ai_key = a.roles.includes("organizer") && !aiNever.has(a.id) && a.calls.every((c) => !aiRefused(c));
     if (aiNever.has(a.id) && a.calls.every((c) => !aiRefused(c)) && a.roles.includes("organizer")) a.ai_key_note = "the game would allow it, the gateway never offers it to an AI key";
-    if (a.ai_key && (a.confirm?.phrase ?? "").match(/PAYMENT LINK|ERASE|CANCEL|RETIRE|FRESH AI KEY|REOPEN/)) fail(`action ${a.id} is destructive or key-related but the game answers it for the limited AI key: review before offering it (add it to ai_key_never in the adapter, or decide).`);
+    if (a.ai_key && !(adapter.ai_key_reviewed ?? []).includes(a.id) && (a.confirm?.phrase ?? "").match(/PAYMENT LINK|ERASE|CANCEL|RETIRE|FRESH AI KEY|REOPEN/)) fail(`action ${a.id} is destructive or key-related but the game answers it for the limited AI key: review before offering it (add it to ai_key_never in the adapter, or decide).`);
     if (a.kind === "write" && !a.roles.includes("host")) {
       for (const c of a.calls.filter((x) => routes[x].method !== "GET")) {
         const obs = routes[c]?.observed_access?.host_link;

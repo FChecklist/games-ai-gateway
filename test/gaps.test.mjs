@@ -237,7 +237,7 @@ test("O04 the game's limited AI key (cta_): accepted as the organizer role with 
   const chk = await read(acct.aiKey, "check_key");
   assert.equal(chk.status, 200, chk.text); assert.equal(chk.json.role, "organizer"); assert.equal(chk.json.result.key_kind, "ai"); assert.equal(chk.json.result.limited, true);
   const ids = chk.json.allowed_next_actions.map((a) => a.action);
-  for (const never of ["create_payment_link", "share_payment_link", "cancel_game_preview", "clone_game", "list_signin_keys"]) assert.ok(!ids.includes(never), `${never} is not offered to the limited key`);
+  for (const never of ["cancel_game_preview", "clone_game", "list_signin_keys"]) assert.ok(!ids.includes(never), `${never} is not offered to the limited key`);
   // the three irreversible steps are offered for ASKING only (owner decision Q1): a person approves them on the gateway page
   for (const asked of ["erase_guest_data", "retire_team_member", "request_fresh_ai_key"]) { const a = reg.actions.find((x) => x.id === asked); assert.equal(a.human_approval.always, true, asked); assert.equal(a.human_approval.kind, "irreversible", asked); }
   // the two steps that move money are offered for ASKING only: a person approves them (see approval.test.mjs)
@@ -246,7 +246,7 @@ test("O04 the game's limited AI key (cta_): accepted as the organizer role with 
   assert.equal(master.json.result.key_kind, "master"); assert.equal(master.json.result.limited, false);
   // every organizer action that the registry does not mark for the limited key is refused with a clear message, and nothing reaches the game
   const refusedActions = reg.actions.filter((a) => a.roles.includes("organizer") && !a.ai_key && !a.human_approval); // (the human-approval steps are tested in approval.test.mjs and here)
-  assert.ok(refusedActions.length >= 5, String(refusedActions.length));
+  assert.ok(refusedActions.length >= 3, String(refusedActions.length));
   const gid = await draft(acct.orgKey, "Limited Key Game");
   const before = gameCalls.length;
   for (const a of refusedActions) {

@@ -19,7 +19,7 @@ Tests that fail if any AI-callable path presses a live action or pays: `test/han
 
 | | Organizer key (`ctk_`) | Host key (`cth_`) |
 |---|---|---|
-| Use the game's own **limited AI work key** (`cta_`) instead of the master key | **the only organizer-side key the gateway accepts from an AI by default** (owner decision Q2, 2026-11-20): it can do the same work except pay links, cancel, clone, reopen and key or team care; the gateway refuses those before any game call. For erase, retiring a team member and a fresh AI key it can only ASK: a person approves on the gateway page. The organizer's own key (`ctk_`) is refused with 403 `organizer_key_not_accepted` | no |
+| Use the game's own **limited AI work key** (`cta_`) instead of the master key | **the only organizer-side key the gateway accepts from an AI by default** (owner decision Q2, 2026-11-20): it can do the same work except cancel, clone, reopen and key or team care; the gateway refuses those before any game call. For erase, retiring a team member and a fresh AI key it can only ASK: a person approves on the gateway page. The organizer's own key (`ctk_`) is refused with 403 `organizer_key_not_accepted` | no |
 | Extra settings the game accepts (who can join, breaks, opening and closing moments, brand strip, Co-host limit, host-calling mode) | yes (host-calling needs a typed sentence; links, videos and logos are never set by the AI) | no |
 | Reopen a cancelled game, list key ids, ask for a fresh AI key to be e-mailed to the organizer | yes (reopen and the fresh key need a typed sentence; a key itself is never shown) | no |
 | Read the gateway's activity log of the AI's own calls | yes (time, action, game id, role and result only; kept in memory, lost on restart) | no |

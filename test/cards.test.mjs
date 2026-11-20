@@ -45,7 +45,7 @@ test("the card tells the truth about who may do what and about the steps that ne
   const by = (id) => reg.actions.find((a) => a.id === id).card;
   assert.match(by("reopen_game").how.person_step, /approve on a page/); assert.match(by("reopen_game").where.limited_ai_key, /only ask/);
   assert.match(by("cancel_game").how.person_step, /approve on a page/);
-  assert.match(by("create_payment_link").how.person_step, /type the sentence/); assert.equal(by("create_payment_link").where.limited_ai_key, "no");
+  assert.match(by("create_payment_link").how.person_step, /type the sentence/); assert.equal(by("create_payment_link").where.limited_ai_key, "yes");
   assert.equal(by("create_game").how.person_step, null); assert.equal(by("create_game").where.limited_ai_key, "yes");
   assert.ok(by("create_payment_link").cannot.some((x) => /never pays/i.test(x)));
   assert.ok(by("create_game").cannot.some((x) => /Host key cannot/.test(x)), "create_game is not for a Host");

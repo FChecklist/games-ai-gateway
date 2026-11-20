@@ -40,8 +40,10 @@ const adapter = {
     // It is not a third role: the gateway lists only the actions the game really accepts for it (observed by the access probe).
     ai: { game_key_kind: "ai", prefix: "cta_", role: "organizer", extra_headers: {} },
   },
-  // Actions the limited AI key must NEVER get, even if the game would one day allow them: money, cancelling, erasing, copying, reopening, and every key or team step.
-  ai_key_never: ["create_payment_link", "share_payment_link", "cancel_game_preview", "cancel_game", "erase_guest_data", "clone_game", "retire_team_member", "reopen_game", "list_signin_keys", "request_fresh_ai_key"],
+  // Actions the limited AI key must NEVER get, even if the game would one day allow them: cancelling, erasing, copying, reopening, and every key or team step. The payment link is NOT on this list any more (owner ruling 2026-11-20, game commit 4a646c8): the AI makes the link, a person pays; the AI never pays.
+  // Actions the build lets the limited key keep although they carry a typed confirmation (reviewed by the owner): the payment link.
+  ai_key_reviewed: ["create_payment_link"],
+  ai_key_never: ["cancel_game_preview", "cancel_game", "erase_guest_data", "clone_game", "retire_team_member", "reopen_game", "list_signin_keys", "request_fresh_ai_key"],
 
   // The game's own source blocks this adapter relies on. `start` is a unique piece of text on the first line of the block.
   routes: {
@@ -226,7 +228,7 @@ const adapter = {
       inputs: { properties: { game_id: GAME_ID }, required: ["game_id"] }, example: { game_id: "{{game_id}}" },
       confirm: { phrase: "CREATE PAYMENT LINK {game_id}", why: "A new payment link cancels the earlier one. Ask the organizer to confirm." },
       output: { payment_link_url: true, expires_in_days: true, price_inr: true, pack_people: true },
-      idempotency: "required", enforce_states: ["draft", "awaiting_payment"], ai_forbidden_exception: "Owner decision D2: making the payment link is a step of the organizer's own key (accepted from an AI only when the owner sets ACCEPT_ORGANIZER_KEY=1) and of the limited key once the game allows it; by default it is a console step. The AI never pays.",
+      idempotency: "required", enforce_states: ["draft", "awaiting_payment"], ai_forbidden_exception: "Owner decision D2 (2026-11-20): the organizer's limited AI key (cta_) may make the payment link, after the organizer's typed confirmation. The link pays nothing; a person opens it and pays. The AI never pays.",
     },
     {
       id: "share_payment_link", title: "Prepare a message that shares the payment link", common: "share_payment_link", kind: "read", roles: ["organizer"],

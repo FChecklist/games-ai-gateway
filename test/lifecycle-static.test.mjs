@@ -124,14 +124,17 @@ test("the six gateway-only gaps approved by the owner are READY, with the decisi
   assert.deepEqual([...lc.gap_summary.game_change].sort(), ["G07", "G13", "G18", "G32", "G40", "G41", "G52", "H11", "H15", "H18", "H25", "O05", "O08", "O18", "O23", "O27"].sort(), "the game-change gaps are unchanged: the engine is frozen");
 });
 
-test("the game's limited AI key (cta_): the registry says which actions it may use, and never money, cancel, erase, copy, reopen, keys or the team", () => {
+test("the game's limited AI key (cta_): the registry says which actions it may use, and never cancel, erase, copy, reopen, keys or the team; the payment link only after the typed sentence", () => {
   assert.equal(g.credentials.ai.prefix, "cta_"); assert.equal(g.credentials.ai.role, "organizer");
-  const never = ["create_payment_link", "share_payment_link", "cancel_game", "cancel_game_preview", "erase_guest_data", "clone_game", "retire_team_member", "reopen_game", "list_signin_keys", "request_fresh_ai_key"];
+  const never = ["cancel_game", "cancel_game_preview", "erase_guest_data", "clone_game", "retire_team_member", "reopen_game", "list_signin_keys", "request_fresh_ai_key"];
   for (const a of g.actions) {
     if (never.includes(a.id)) assert.equal(a.ai_key, false, `${a.id} must not be offered to the limited key`);
     if (!a.roles.includes("organizer")) assert.equal(a.ai_key, false, `${a.id} is not an organizer action`);
   }
   const mayUse = g.actions.filter((a) => a.ai_key).map((a) => a.id);
+  // owner ruling 2026-11-20 (game commit 4a646c8): the limited key may make the payment link, only after the person's typed sentence
+  for (const id of ["create_payment_link", "share_payment_link"]) assert.ok(mayUse.includes(id), `${id} should be usable with the limited key`);
+  assert.ok(g.actions.find((a) => a.id === "create_payment_link").confirm?.phrase, "the payment link keeps its typed sentence");
   for (const id of ["check_key", "create_game", "change_settings", "change_extra_settings", "set_guest_invites", "announce", "list_activity", "game_status", "live_handover"]) assert.ok(mayUse.includes(id), `${id} should be usable with the limited key`);
   // the access probe says what the game really answers the limited key
   for (const a of g.actions.filter((x) => x.ai_key)) for (const c of a.calls) assert.ok(![401, 403].includes(g.routes[c].observed_access.game_ai_key), `${a.id}: the game refuses the limited key on ${c}`);

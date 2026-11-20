@@ -65,7 +65,7 @@ test("NO PAYMENT: no action calls a payment, checkout, credit or publish route; 
   }
   const create = g.actions.find((a) => a.id === "create_payment_link");
   assert.ok(create.confirm?.phrase && create.idempotency === "required", "creating the pay link needs the person's typed sentence and an Idempotency-Key");
-  assert.equal(create.ai_key, false, "the limited AI key cannot even make the payment link");
+  assert.equal(create.ai_key, true, "the limited AI key may make the payment link (owner ruling 2026-11-20, game commit 4a646c8): the person types a sentence, the AI never pays");
   assert.match(JSON.stringify(g.common_actions), /The AI never pays/);
 });
 

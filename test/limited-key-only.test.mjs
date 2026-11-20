@@ -80,3 +80,25 @@ test("Q1+Q2: the AI (limited key) asks to erase; a typed sentence does nothing; 
   const ok = await personApproves(strict, asked, A.orgKey);
   assert.match(ok.text, /erased/i, ok.text.replace(/<style>.*<\/style>/s, "").slice(0, 400));
 });
+
+test("Payment link (owner ruling 2026-11-20, game commit 4a646c8): the limited key asks, the organizer types the sentence, the link is made; nothing pays; the organizer key still cannot", async (t) => {
+  if (!H) return t.skip("game source not available");
+  calls = [];
+  const created = await strict.act(A.aiKey, "create_game", { name: "Pay Game", start_at: startAtIn(3 * 3600_000), max_players: 100, calling_speed_seconds: 12, tickets: 1, rounds: 1 }, { headers: { "idempotency-key": idem() } });
+  assert.equal(created.status, 200, created.text.slice(0, 300));
+  const gameId = created.json.game_id;
+  const key = "paylink-q-0001-abcdefgh";
+  const asked = await strict.act(A.aiKey, "create_payment_link", { game_id: gameId }, { headers: { "idempotency-key": key } });
+  assert.equal(asked.status, 409, asked.text.slice(0, 300)); assert.equal(asked.json.error.code, "confirmation_required");
+  const d = asked.json.error.details;
+  const made = await strict.act(A.aiKey, "create_payment_link", { game_id: gameId, confirm: { phrase: d.confirm_phrase, token: d.confirmation_token } }, { headers: { "idempotency-key": key } });
+  assert.equal(made.status, 200, made.text.slice(0, 300));
+  assert.match(made.json.result.payment_link_url, /\/paylink\.html\?t=[0-9a-f]{48}$/);
+  const msg = await strict.act(A.aiKey, "share_payment_link", { game_id: gameId, payment_link_url: made.json.result.payment_link_url }, { get: false });
+  assert.equal(msg.status, 200, msg.text.slice(0, 300));
+  // the organizer key is still refused by default, for this step too
+  const byMaster = await strict.act(A.orgKey, "create_payment_link", { game_id: gameId }, { headers: { "idempotency-key": idem() } });
+  assert.equal(byMaster.status, 403); assert.equal(byMaster.json.error.code, "organizer_key_not_accepted");
+  // nothing paid, checked out or published
+  assert.ok(!calls.some((c) => /\/api\/(checkout|payments|proforma|credit)|\/publish/.test(c)), [...new Set(calls)].join(", "));
+});

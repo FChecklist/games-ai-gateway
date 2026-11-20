@@ -56,7 +56,7 @@ export const cards = {
   create_payment_link: {
     why: "So a person (for example the finance team) can pay for the game on the payment page. The AI never pays.",
     when_note: "When the draft is final and the organizer clearly wants to pay. Ask first: a new link cancels the earlier one.",
-    cannot: ["Cannot pay, and cannot take any card or bank detail.", "Cannot send the link to anyone: the organizer sends it.", "Not available to the game's limited AI key."],
+    cannot: ["Cannot pay, and cannot take any card or bank detail.", "Cannot send the link to anyone: the organizer sends it.", "Cannot open the link: a person opens it and pays."],
     can: ["Makes ONE payment link for the game.", "Gives the price so you can tell the organizer."],
   },
   share_payment_link: {
