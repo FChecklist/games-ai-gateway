@@ -184,6 +184,6 @@ The auditor never printed a VERDICT line in any round, so I (the builder) judge 
 | r15 | d3c4d75 | one Medium (the PAYMENT line in llms.txt still said the limited key cannot make the link; real, fixed). VERDICT: FAIL |
 | r16 | 2adec65 | no High, no Medium; Low: two root-answer strings (fixed in the next commit). VERDICT: PASS |
 | r17 | 2adec65 | no High, no Medium; Low only (R7/R8 sentence completable by the AI, accepted). VERDICT: PASS |
-| r18 | see the last commit | confirming round after the two string fixes |
+| r18 | cbfe82d | no High, no Medium; Low: a Host-role recovery string (fixed in the commit after), the share-link host is already pinned to the game origin in runtime.mjs (not a defect). VERDICT: PASS |
 
-The auditor printed a VERDICT line in these rounds (the required ending in the prompt). Two PASSes in a row: r16 and r17 on `2adec65`.
+The auditor printed a VERDICT line in these rounds (the required ending in the prompt). Two PASSes in a row: r16 and r17 on `2adec65`; r18 on `cbfe82d` is a third. Tests 175/175 and drift clean on the final commit.

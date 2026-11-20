@@ -242,7 +242,7 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
     const aiRefusal = () => new Refusal("role_not_allowed", `This is the game's limited AI work key (cta_). It cannot do '${actionId}': the game keeps this step for the organizer's console.`, { status: 403, recovery: ["Tell the organizer this step is done in their console.", "Never ask for the organizer's own key."] });
     // a step that needs a person's approval may be ASKED for by the limited AI key; whether it is asked for at all is decided after the game's state is known (see below)
     if (ctx.keyKind === "ai" && !action.ai_key && !action.human_approval && action.roles.includes(ctx.role)) throw aiRefusal();
-    if (!action.roles.includes(ctx.role)) throw new Refusal("role_not_allowed", `The ${ctx.role} role cannot do '${actionId}'. ${action.roles.length ? `It is for: ${action.roles.join(", ")}.` : ""}`, { status: 403, recovery: ctx.role === "host" ? ["Ask the organizer to do this step, or to use the organizer key."] : ["Tell the organizer this is not available through this API."] });
+    if (!action.roles.includes(ctx.role)) throw new Refusal("role_not_allowed", `The ${ctx.role} role cannot do '${actionId}'. ${action.roles.length ? `It is for: ${action.roles.join(", ")}.` : ""}`, { status: 403, recovery: ctx.role === "host" ? ["Ask the organizer to do this step in their console."] : ["Tell the organizer this is not available through this API."] });
 
     // ---- input
     let input = {}; let confirm = null;
