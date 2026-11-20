@@ -187,9 +187,9 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
   // ------------------------------------------------------------ authentication and role
   async function authenticate(ctx, request) {
     const m = /^Bearer\s+(\S+)$/i.exec(request.headers.get("authorization") ?? "");
-    if (!m) throw new Refusal("missing_key", "No key was sent. Send the organizer's or host's key as 'Authorization: Bearer <key>'.", { status: 401, recovery: ["Ask the organizer for their key (organizer key starts with ctk_, the game's limited AI key with cta_, host key with cth_). Never ask for anything else."] });
+    if (!m) throw new Refusal("missing_key", "No key was sent. Send the game's limited AI key (cta_) or the Host key (cth_) as 'Authorization: Bearer <key>'.", { status: 401, recovery: ["Ask the organizer for the game's limited AI key (it starts with cta_) or a Host key (cth_). Never ask for anything else, and never for the organizer's own key."] });
     const key = m[1];
-    if (!KEY_RE.test(key)) throw new Refusal("key_not_accepted", "This key is not an organizer key (ctk_...), an AI work key (cta_...) or a host key (cth_...). Other keys are not accepted here.", { status: 401, recovery: ["Ask the organizer for the organizer key, the AI work key or the host key from their console."] });
+    if (!KEY_RE.test(key)) throw new Refusal("key_not_accepted", "This key is not the game's limited AI key (cta_...) or a host key (cth_...). Other keys are not accepted here.", { status: 401, recovery: ["Ask the organizer for the game's limited AI key or a Host key from their console."] });
     ctx.key = key;
     ctx.keyId = (await hmac(secret, "key|" + key)).slice(0, 12);
     return key;
@@ -202,7 +202,7 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
     const kind = r.json?.kind;
     const role = kind === "master" || kind === "ai" ? "organizer" : kind === "host" ? "host" : null;
     if (r.status !== 200 || !kind) throw new Refusal("key_not_accepted", "The game does not know this key. It may be wrong, retired or expired.", { status: 401, recovery: ["Ask the organizer to check the key in the console."] });
-    if (!role) throw new Refusal("unsupported_key_kind", `A key of kind '${kind}' cannot be used here. Only the organizer key, the AI work key and the host key work.`, { status: 403, recovery: ["Ask the organizer for the organizer key (ctk_), the AI work key (cta_) or the host key (cth_)."] });
+    if (!role) throw new Refusal("unsupported_key_kind", `A key of kind '${kind}' cannot be used here. Only the game's limited AI key and the host key work.`, { status: 403, recovery: ["Ask the organizer for the game's limited AI key (cta_) or a Host key (cth_)."] });
     ctx.keyKind = kind === "ai" ? "ai" : kind === "host" ? "host" : "master";
     roleCache.set(ctx.keyId, { role, keyKind: ctx.keyKind, exp: clock() + 5 * 60_000 });
     if (roleCache.size > 5000) roleCache.clear();
@@ -239,7 +239,7 @@ export function createGateway({ bundle, games, origins, fetchImpl = fetch, secre
     ctx.role = await resolveRole(ctx, gameId, { fresh: actionId === "check_key" }); // check_key always asks the game, so a retired key is never reported as working
     // Owner decision Q2: an AI works only with the limited AI key (cta_) or a Host key; the organizer's own key (ctk_) is the key a PERSON approves with, so an AI must never hold it. Switchable: ACCEPT_ORGANIZER_KEY=1.
     if (ctx.keyKind === "master" && !c.accept_master_key) throw new Refusal("organizer_key_not_accepted", "This is the organizer's own key (ctk_). This gateway does not accept it from an AI: it is the key a person uses to approve steps. Nothing was done. Ask the organizer to give you the game's limited AI key (cta_) from their console instead, and to forget that they ever pasted the organizer key here (they can make a fresh one in their console if they are worried).", { status: 403, details: { accepted_keys: ["cta_ (limited AI key)", "cth_ (Host key)"] }, recovery: ["Do not ask for the organizer key again.", "Ask the organizer for the game's limited AI key (cta_): they get it in their console under AI key.", "Steps that need the organizer (paying, cancelling, erasing, retiring a team member) are done by the organizer in their console, or approved by them on a gateway page."] });
-    const aiRefusal = () => new Refusal("role_not_allowed", `This is the game's limited AI work key (cta_). It cannot do '${actionId}': the game keeps this step for the organizer's console.`, { status: 403, recovery: ["Tell the organizer this step is done in their console, or with their organizer key if they choose to give it.", "Do not ask for the organizer key unless the organizer offers it."] });
+    const aiRefusal = () => new Refusal("role_not_allowed", `This is the game's limited AI work key (cta_). It cannot do '${actionId}': the game keeps this step for the organizer's console.`, { status: 403, recovery: ["Tell the organizer this step is done in their console.", "Never ask for the organizer's own key."] });
     // a step that needs a person's approval may be ASKED for by the limited AI key; whether it is asked for at all is decided after the game's state is known (see below)
     if (ctx.keyKind === "ai" && !action.ai_key && !action.human_approval && action.roles.includes(ctx.role)) throw aiRefusal();
     if (!action.roles.includes(ctx.role)) throw new Refusal("role_not_allowed", `The ${ctx.role} role cannot do '${actionId}'. ${action.roles.length ? `It is for: ${action.roles.join(", ")}.` : ""}`, { status: 403, recovery: ctx.role === "host" ? ["Ask the organizer to do this step, or to use the organizer key."] : ["Tell the organizer this is not available through this API."] });
