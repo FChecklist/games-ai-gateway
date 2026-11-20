@@ -171,3 +171,7 @@ The auditor never printed a VERDICT line in any round, so I (the builder) judge 
 - Tests: the old assertions that the limited key cannot make the link were turned round; a new test in `test/limited-key-only.test.mjs` runs the whole flow with `cta_` on the strict gateway (ask, typed sentence, link made, share message, `ctk_` still refused, no checkout/payment/publish route reached).
 
 **Residual risk (new, small).** A new link cancels the earlier open one, so a wrongly confirmed sentence replaces a link the finance team already holds. The same typed sentence as before protects it (R7 style); nobody can pay through the gateway. Accepted under decision D2.
+
+**Tests and drift (this branch).** 175 of 175 pass against game commit `4a646c8`; drift is clean. The "165 of 165" in section 2 is the history of the `be7e4da` line, not this branch.
+
+**R8 (accepted by the owner's ruling, 2026-11-20): the typed sentence and token for the payment link are handed to the AI.** The payment link is not irreversible (the old open link is cancelled, nobody is charged), so it stays on the typed sentence like R5/R7, not on the approval page. The AI is told never to type the sentence for the organizer; a wrong confirmation costs one new link. If the owner wants the payment link on the approval page too, it is one adapter line (`human_approval`) and a test change.
