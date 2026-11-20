@@ -175,3 +175,15 @@ The auditor never printed a VERDICT line in any round, so I (the builder) judge 
 **Tests and drift (this branch).** 175 of 175 pass against game commit `4a646c8`; drift is clean. The "165 of 165" in section 2 is the history of the `be7e4da` line, not this branch.
 
 **R8 (accepted by the owner's ruling, 2026-11-20): the typed sentence and token for the payment link are handed to the AI.** The payment link is not irreversible (the old open link is cancelled, nobody is charged), so it stays on the typed sentence like R5/R7, not on the approval page. The AI is told never to type the sentence for the organizer; a wrong confirmation costs one new link. If the owner wants the payment link on the approval page too, it is one adapter line (`human_approval`) and a test change.
+
+**Audit rounds for this branch (api-runner local, sonnet-5-5-medium, about USD 0.2 each).** r11 to r13 are VOID: a Windows `PROMPT` variable overrode the prompt file, so the auditor never saw the eight standards (about USD 0.6 wasted; fixed by clearing it).
+
+| Round | Commit | Result |
+|---|---|---|
+| r14 | d3c4d75 | no High, no Medium; four Low (AI-facing texts still asked for `ctk_`: fixed). VERDICT: PASS |
+| r15 | d3c4d75 | one Medium (the PAYMENT line in llms.txt still said the limited key cannot make the link; real, fixed). VERDICT: FAIL |
+| r16 | 2adec65 | no High, no Medium; Low: two root-answer strings (fixed in the next commit). VERDICT: PASS |
+| r17 | 2adec65 | no High, no Medium; Low only (R7/R8 sentence completable by the AI, accepted). VERDICT: PASS |
+| r18 | see the last commit | confirming round after the two string fixes |
+
+The auditor printed a VERDICT line in these rounds (the required ending in the prompt). Two PASSes in a row: r16 and r17 on `2adec65`.
